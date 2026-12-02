@@ -13,9 +13,35 @@
   <name>Gaia Sky</name>
   <summary>Explore the universe in 3D</summary>
 
+   <categories>
+    <category>Education</category>
+    <category>Science</category>
+    <category>Astronomy</category>
+    <category>DataVisualization</category>
+  </categories>
+
+  <keywords>
+    <keyword>astronomy</keyword>
+    <keyword>astrophysics</keyword>
+    <keyword>space</keyword>
+    <keyword>universe</keyword>
+    <keyword>stars</keyword>
+    <keyword>planets</keyword>
+    <keyword>galaxies</keyword>
+    <keyword>solar system</keyword>
+    <keyword>planetarium</keyword>
+    <keyword>visualization</keyword>
+    <keyword>simulation</keyword>
+    <keyword>3D</keyword>
+    <keyword>VR</keyword>
+    <keyword>Gaia</keyword>
+  </keywords>
+
   <metadata_license>CC-BY-SA-4.0</metadata_license>
   <project_license>MPL-2.0</project_license>
-  <developer_name>Zentrum für Astronomie der Universität Heidelberg</developer_name>
+  <developer id="space.gaiasky">
+    <name>T. Sagristà (ARI/ZAH, Universität Heidelberg)</name>
+  </developer>
 
   <provides>
     <id>de.uni_heidelberg.zah.GaiaSky</id>

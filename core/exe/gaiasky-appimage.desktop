@@ -5,5 +5,5 @@ Comment=Explore the universe in 3D
 Exec=gaiasky %u
 MimeType=x-scheme-handler/gaiasky;
 Icon=gs_round_256
-Categories=Science;Education;
-Keywords=space;planets;stars;galaxies;universe;explore
+Categories=Education;Science;Astronomy;DataVisualization;
+Keywords=astronomy;astrophysics;space;universe;stars;planets;galaxies;solar system;planetarium;visualization;simulation;3D;VR;Gaia;
