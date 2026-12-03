@@ -1376,17 +1376,19 @@ public class DatasetManagerWindow extends GenericDialog {
     }
 
     private void backupScrollValues() {
-        if (leftScroll != null) {
-            this.scroll[0][0] = leftScroll.getScrollX();
-            this.scroll[0][1] = leftScroll.getScrollY();
+        if (leftScroll != null && currentMode != null) {
+            this.scroll[currentMode.ordinal()][0] = leftScroll.getScrollX();
+            this.scroll[currentMode.ordinal()][1] = leftScroll.getScrollY();
         }
     }
 
     private void restoreScrollValues() {
-        if (leftScroll != null) {
+        if (leftScroll != null && currentMode != null) {
+            // Each tab keeps its own offset: restoring one over the other made them swap places.
+            int mode = currentMode.ordinal();
             GaiaSky.postRunnable(() -> {
-                leftScroll.setScrollX(scroll[0][0]);
-                leftScroll.setScrollY(scroll[0][1]);
+                leftScroll.setScrollX(scroll[mode][0]);
+                leftScroll.setScrollY(scroll[mode][1]);
             });
         }
     }
