@@ -675,6 +675,8 @@ postprocess:
   warpingMesh:
     # The absolute path to the geometry warp file in PFM.
     pfmFile: null
+    # True if the first row of the warp grid is the top of the source image (MPCDI), false if it is the bottom.
+    flipY: false
 
 #
 # Spacecraft configuration

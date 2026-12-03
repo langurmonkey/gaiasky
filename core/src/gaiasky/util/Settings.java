@@ -4292,6 +4292,11 @@ public class Settings extends SettingsObject {
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class GeometryWarpSettings extends SettingsObject {
             public String pfmFile;
+            /**
+             * Whether the first row of the warp grid corresponds to the top of the source image, which
+             * is what the MPCDI specification mandates. Off for the legacy bottom-up layout.
+             **/
+            public boolean flipY = false;
 
             @Override
             public GeometryWarpSettings clone() {

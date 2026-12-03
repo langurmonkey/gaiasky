@@ -385,7 +385,14 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
         // LEVELS - BRIGHTNESS, CONTRAST, HUE, SATURATION, GAMMA CORRECTION and HDR TONE MAPPING
         initLevels(ppb);
 
-        // SLAVE DISTORTION
+        // UPSCALE (screen only, before the warp so that the blend ramps are not resampled)
+        if (rt == RenderType.screen) {
+            XBRZ upscaleFilter = new XBRZ();
+            ppb.add(upscaleFilter);
+            updateUpscaleFilter(settings.postprocess.upscaleFilter, settings.graphics.backBufferScale, upscaleFilter, ppb);
+        }
+
+        // SLAVE DISTORTION (must be the last effect, in display space)
         if (settings.program.net.isSlaveInstance() && SlaveManager.projectionActive() && SlaveManager.instance.isWarpOrBlend()) {
             Path warpFile = SlaveManager.instance.pfm;
             Path blendFile = SlaveManager.instance.blend;
@@ -398,6 +405,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
                 // Generate identity
                 data = PFMReader.constructPFMData(50, 50, x -> x, y -> y);
             }
+            data.flipY = settings.postprocess.warpingMesh != null && settings.postprocess.warpingMesh.flipY;
             WarpingMesh warpingMesh;
             if (blendFile != null) {
                 // Set up blend texture
@@ -418,6 +426,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
             Path path = Path.of(settings.postprocess.warpingMesh.pfmFile);
             if (Files.exists(path)) {
                 PFMData data = PFMReader.readPFMData(Gdx.files.absolute(path.toAbsolutePath().toString()), false, false);
+                data.flipY = settings.postprocess.warpingMesh.flipY;
                 WarpingMesh warpingMesh = new WarpingMesh(data, width, height);
                 warpingMesh.setEnabled(true);
                 warpingMesh.setEnabledOptions(false, false);
@@ -425,13 +434,6 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
             } else {
                 logger.error("Warping mesh PFM file does not exist: " + settings.postprocess.warpingMesh.pfmFile);
             }
-        }
-
-        // UPSCALE (only screen, last effect in chain!)
-        if (rt == RenderType.screen) {
-            XBRZ upscaleFilter = new XBRZ();
-            ppb.add(upscaleFilter);
-            updateUpscaleFilter(settings.postprocess.upscaleFilter, settings.graphics.backBufferScale, upscaleFilter, ppb);
         }
 
         return ppb;

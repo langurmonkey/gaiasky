@@ -269,6 +269,30 @@ public class SlaveManager {
                                         }
                                     }
                                 }
+
+                                // The alpha map in the container provides the blend, unless a blend file was given explicitly.
+                                NodeList alphaMaps = fileset.getElementsByTagName("alphaMap");
+                                if (alphaMaps.getLength() > 0) {
+                                    Element alphaMap = (Element) alphaMaps.item(0);
+                                    String alphaPath = getChildText(alphaMap, "path");
+                                    if (alphaPath != null && !alphaPath.isEmpty()) {
+                                        Path candidate = loc.resolve(alphaPath);
+                                        if (!Files.exists(candidate)) {
+                                            logger.error("The alpha map file does not exist: " + candidate);
+                                        } else if (blend == null) {
+                                            blend = candidate;
+                                            logAlphaMapInfo(alphaMap);
+                                        } else {
+                                            logger.info("Blend file set explicitly, ignoring the alpha map in the MPCDI: " + candidate);
+                                        }
+                                    }
+                                } else {
+                                    logger.warn("No <alphaMap> found in the MPCDI fileset");
+                                }
+
+                                if (fileset.getElementsByTagName("betaMap").getLength() > 0) {
+                                    logger.warn("Beta maps are not supported, the black level offset will be ignored");
+                                }
                             } else {
                                 logger.warn("Region in fileset tag does not match region id: " + regionId + " != " + reg);
                             }
@@ -277,6 +301,35 @@ public class SlaveManager {
                     }
                 }
 
+            }
+        }
+    }
+
+    /**
+     * Returns the text of the first child element with the given name, or null.
+     */
+    private String getChildText(Element parent, String child) {
+        NodeList nodes = parent.getElementsByTagName(child);
+        if (nodes.getLength() < 1) {
+            return null;
+        }
+        return nodes.item(0).getTextContent().trim();
+    }
+
+    private void logAlphaMapInfo(Element alphaMap) {
+        String bits = getChildText(alphaMap, "bitDepth");
+        String components = getChildText(alphaMap, "componentDepth");
+        String gamma = getChildText(alphaMap, "gammaEmbedded");
+        logger.info("Using alpha map from MPCDI: " + blend.getFileName()
+                            + " (bitDepth=" + bits + ", componentDepth=" + components + ", gammaEmbedded=" + gamma + ")");
+        if (gamma != null) {
+            try {
+                float g = Float.parseFloat(gamma);
+                if (Math.abs(g - 1f) > 1e-4f) {
+                    logger.warn("The alpha map has an embedded gamma of " + g + ", which is not decoded (treated as linear)");
+                }
+            } catch (NumberFormatException e) {
+                logger.warn("Could not parse the gammaEmbedded value of the alpha map: " + gamma);
             }
         }
     }

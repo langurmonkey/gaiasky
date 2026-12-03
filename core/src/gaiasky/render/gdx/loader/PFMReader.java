@@ -59,6 +59,7 @@ public class PFMReader {
             float[] data = pfm.pixels;
             int width = pfm.width;
             int height = pfm.height;
+            validate(data, width, height, file.name());
             if (invert) {
                 data = invertWarp(data, width, height);
             } else if (normalize) {
@@ -71,6 +72,55 @@ public class PFMReader {
             return new PFMData(data, width, height);
         } catch (Exception e) {
             throw new GdxRuntimeException("Couldn't read PFM file '" + file + "'", e);
+        }
+    }
+
+    /**
+     * Checks the warp data against the MPCDI 2D requirements and logs what it finds.
+     *
+     * @param data The warp data (RGB triplets).
+     * @param w    The grid width.
+     * @param h    The grid height.
+     * @param name The file name, for logging.
+     */
+    private static void validate(float[] data,
+                                 int w,
+                                 int h,
+                                 String name) {
+        if (w < 2 || h < 2) {
+            throw new GdxRuntimeException("The geometry warp grid must be at least 2x2, found " + w + "x" + h + " in " + name);
+        }
+        if (data.length != w * h * 3) {
+            throw new GdxRuntimeException("The geometry warp data in " + name + " has " + data.length
+                                                  + " values, expected " + (w * h * 3) + " for a " + w + "x" + h + " grid");
+        }
+
+        int nans = 0;
+        int outOfRange = 0;
+        float min = Float.MAX_VALUE;
+        float max = -Float.MAX_VALUE;
+        for (int i = 0; i < data.length; i += 3) {
+            for (int c = 0; c < 2; c++) {
+                float v = data[i + c];
+                if (Float.isNaN(v)) {
+                    nans++;
+                } else {
+                    min = Math.min(min, v);
+                    max = Math.max(max, v);
+                    if (v < -1e-4f || v > 1f + 1e-4f) {
+                        outOfRange++;
+                    }
+                }
+            }
+        }
+
+        if (nans > 0) {
+            logger.info("Geometry warp " + name + " has " + (nans / 2) + " unknown (NaN) nodes, which will render black");
+        }
+        if (outOfRange > 0) {
+            logger.error("Geometry warp " + name + " has " + outOfRange + " coordinates outside [0, 1], in [" + min + ", "
+                                 + max + "]. This is not valid MPCDI 2D warp data; it may be a 3D profile (world XYZ)."
+                                 + " The warp will be wrong");
         }
     }
 

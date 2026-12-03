@@ -10,6 +10,9 @@ package gaiasky.render.gdx.loader;
 public class PFMData {
     public float[] data;
     public int width, height;
+    /** Whether grid row 0 is the top of the source (MPCDI) instead of the bottom (legacy). **/
+    public boolean flipY = false;
+
     public PFMData(float[] data, int width, int height) {
         this.data = data;
         this.width = width;

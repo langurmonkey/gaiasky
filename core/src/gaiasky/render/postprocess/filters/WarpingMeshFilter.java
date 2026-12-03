@@ -7,6 +7,8 @@
 
 package gaiasky.render.postprocess.filters;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Vector2;
 import gaiasky.render.postprocess.util.FullscreenMesh;
@@ -21,16 +23,16 @@ public final class WarpingMeshFilter extends Filter<WarpingMeshFilter> {
     private int blend;
 
     public WarpingMeshFilter(PFMData warpData, float rw, float rh) {
-        super(ShaderLoader.fromFile("screenspace", "geometrywarp"));
+        super(ShaderLoader.fromFile("geometrywarp", "geometrywarp"));
         this.blend = 0;
-        this.mesh = new FullscreenMesh(warpData.data, warpData.width, warpData.height);
+        this.mesh = new FullscreenMesh(warpData.data, warpData.width, warpData.height, warpData.flipY);
         this.viewport = new Vector2(rw, rh);
         rebind();
     }
 
     public WarpingMeshFilter(PFMData warpData, Texture blend) {
-        super(ShaderLoader.fromFile("screenspace", "geometrywarp"));
-        this.mesh = new FullscreenMesh(warpData.data, warpData.width, warpData.height);
+        super(ShaderLoader.fromFile("geometrywarp", "geometrywarp"));
+        this.mesh = new FullscreenMesh(warpData.data, warpData.width, warpData.height, warpData.flipY);
         this.viewport = new Vector2();
         rebind();
         setBlendTexture(blend);
@@ -53,7 +55,9 @@ public final class WarpingMeshFilter extends Filter<WarpingMeshFilter> {
 
     public void setViewportSize(int width, int height) {
         this.viewport.set(width, height);
-        setParam(Param.Viewport, viewport);
+        // Only the mesh warp program uses the viewport; the PFM warp derives it from the vertex position.
+        if (program.hasUniform(Param.Viewport.mnemonic()))
+            setParam(Param.Viewport, viewport);
     }
 
     @Override
@@ -67,7 +71,8 @@ public final class WarpingMeshFilter extends Filter<WarpingMeshFilter> {
     public void rebind() {
         setParams(Param.Texture0, u_texture0);
         setParams(Param.Blend, u_texture1);
-        setParams(Param.Viewport, viewport);
+        if (program.hasUniform(Param.Viewport.mnemonic()))
+            setParams(Param.Viewport, viewport);
         setParams(Param.BlendState, blend);
 
         endParams();
@@ -75,6 +80,10 @@ public final class WarpingMeshFilter extends Filter<WarpingMeshFilter> {
 
     @Override
     protected void realRender() {
+        // The warp does not necessarily cover the whole target, so start from black instead of stale content.
+        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+
         // gives a chance to filters to perform needed operations just before the rendering operation take place.
         onBeforeRender();
 

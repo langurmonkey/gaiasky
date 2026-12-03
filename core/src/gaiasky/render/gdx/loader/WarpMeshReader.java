@@ -28,7 +28,7 @@ public class WarpMeshReader {
                 var type = Parser.parseIntException(reader.readLine().trim());
                 // Dimensions.
                 String line = reader.readLine();
-                var tokens = line.split(sep);
+                var tokens = line.trim().split(sep);
                 var nx = Parser.parseIntException(tokens[0].trim());
                 var ny = Parser.parseIntException(tokens[1].trim());
 
@@ -62,15 +62,25 @@ public class WarpMeshReader {
 
                 // Dimensions.
                 String line = reader.readLine();
-                var tokens = line.split(sep);
+                var tokens = line.trim().split(sep);
                 mesh.nx = Parser.parseIntException(tokens[0].trim());
                 mesh.ny = Parser.parseIntException(tokens[1].trim());
+                if (mesh.nx < 2 || mesh.ny < 2) {
+                    throw new IllegalArgumentException("The warp mesh must be at least 2x2, found " + mesh.nx + "x" + mesh.ny);
+                }
 
                 // Actual mesh data.
                 mesh.nodes = new ArrayList<>();
                 while ((line = reader.readLine()) != null) {
+                    line = line.trim();
+                    if (line.isEmpty()) {
+                        continue;
+                    }
                     tokens = line.split(sep);
                     // Contains x, y, u, v, intensity
+                    if (tokens.length < 5) {
+                        throw new IllegalArgumentException("Expected 5 values per node, found " + tokens.length + ": " + line);
+                    }
                     float[] values = new float[5];
                     for (int i = 0; i < values.length; i++) {
                         values[i] = Parser.parseFloatException(tokens[i].trim());
@@ -78,9 +88,14 @@ public class WarpMeshReader {
                     mesh.nodes.add(values);
                 }
 
+                if (mesh.nodes.size() != mesh.nx * mesh.ny) {
+                    throw new IllegalArgumentException("Expected " + (mesh.nx * mesh.ny) + " nodes for a " + mesh.nx + "x"
+                                                               + mesh.ny + " grid, found " + mesh.nodes.size());
+                }
+
                 return mesh;
             } catch (Exception e) {
-                throw new RuntimeException(e);
+                throw new RuntimeException("Error reading warp mesh file '" + file.path() + "': " + e.getMessage(), e);
             }
         }
         return null;

@@ -17,11 +17,13 @@ public class FullscreenMesh {
     private final Mesh mesh;
     private final int w;
     private final int h;
+    /** Number of vertices actually stored, which is less than the maximum if some nodes are invalid. **/
+    private int vertexCount = 0;
 
-    public FullscreenMesh(float[] p, int w, int h) {
+    public FullscreenMesh(float[] p, int w, int h, boolean flipY) {
         this.w = w;
         this.h = h;
-        this.mesh = createFullscreenMesh(p, w, h);
+        this.mesh = createFullscreenMesh(p, w, h, flipY);
     }
 
     public FullscreenMesh(WarpMesh warpMesh) {
@@ -36,10 +38,19 @@ public class FullscreenMesh {
 
     /** Renders the quad with the specified shader program. */
     public void render(ShaderProgram program) {
-        mesh.render(program, GL20.GL_TRIANGLES, 0, (w - 1) * (h - 1) * 6);
+        if (vertexCount > 0) {
+            mesh.render(program, GL20.GL_TRIANGLES, 0, vertexCount);
+        }
     }
 
-    private Mesh createFullscreenMesh(float[] p, int w, int h) {
+    /**
+     * A node is valid if both its coordinates are numbers. MPCDI uses NaN to mark unknown locations.
+     */
+    private static boolean isValidNode(float[] p, int idx) {
+        return !Float.isNaN(p[idx]) && !Float.isNaN(p[idx + 1]);
+    }
+
+    private Mesh createFullscreenMesh(float[] p, int w, int h, boolean flipY) {
         float[] vertices = new float[(w - 1) * (h - 1) * 4 * 6];
         // Generate vx0, vy0, u0, v0, vx1, vy1, u1, v1, ...
 
@@ -54,15 +65,22 @@ public class FullscreenMesh {
                 int p11 = (w * (j + 1) + i + 1) * 3;
                 int p01 = (w * (j + 1) + i) * 3;
 
+                // Any unknown (NaN) corner drops the quad, leaving it black.
+                if (!isValidNode(p, p00) || !isValidNode(p, p10) || !isValidNode(p, p11) || !isValidNode(p, p01)) {
+                    continue;
+                }
+
                 float u = i / (w - 1f);
-                float v = j / (h - 1f);
+                // MPCDI grid row 0 is the top of the source; the historical convention is the bottom.
+                float v = flipY ? 1f - j / (h - 1f) : j / (h - 1f);
+                // Source V grows downwards in the MPCDI layout, so the quad's far row takes the smaller value.
+                float v1 = flipY ? v - dv : v + dv;
 
                 // V00
                 vertices[k] = p[p00] * 2f - 1f;
                 vertices[k + 1] = p[p00 + 1] * 2f - 1f;
                 vertices[k + 2] = u;
                 vertices[k + 3] = v;
-                vertices[k + 4] = 1;
                 // V10
                 vertices[k + 4] = p[p10] * 2f - 1f;
                 vertices[k + 5] = p[p10 + 1] * 2f - 1f;
@@ -72,7 +90,7 @@ public class FullscreenMesh {
                 vertices[k + 8] = p[p11] * 2f - 1f;
                 vertices[k + 9] = p[p11 + 1] * 2f - 1f;
                 vertices[k + 10] = (u + du);
-                vertices[k + 11] = (v + dv);
+                vertices[k + 11] = v1;
 
                 // V00
                 vertices[k + 12] = p[p00] * 2f - 1f;
@@ -83,18 +101,19 @@ public class FullscreenMesh {
                 vertices[k + 16] = p[p11] * 2f - 1f;
                 vertices[k + 17] = p[p11 + 1] * 2f - 1f;
                 vertices[k + 18] = (u + du);
-                vertices[k + 19] = (v + dv);
+                vertices[k + 19] = v1;
                 // V01
                 vertices[k + 20] = p[p01] * 2f - 1f;
                 vertices[k + 21] = p[p01 + 1] * 2f - 1f;
                 vertices[k + 22] = u;
-                vertices[k + 23] = (v + dv);
+                vertices[k + 23] = v1;
 
                 k += 24;
             }
         }
+        this.vertexCount = k / 4;
         Mesh mesh = new Mesh(true, (w - 1) * (h - 1) * 6, 0, new VertexAttribute(Usage.Position, 2, "a_position"), new VertexAttribute(Usage.TextureCoordinates, 2, "a_texCoord0"));
-        mesh.setVertices(vertices);
+        mesh.setVertices(vertices, 0, k);
         return mesh;
     }
 
@@ -150,8 +169,9 @@ public class FullscreenMesh {
                 k += 30;
             }
         }
+        this.vertexCount = k / 5;
         Mesh mesh = new Mesh(true, (w - 1) * (h - 1) * 6, 0, new VertexAttribute(Usage.Position, 2, "a_position"), new VertexAttribute(Usage.TextureCoordinates, 2, "a_texCoord0"), new VertexAttribute(Usage.Generic, 1, "a_intensity"));
-        mesh.setVertices(vertices);
+        mesh.setVertices(vertices, 0, k);
         return mesh;
     }
 
