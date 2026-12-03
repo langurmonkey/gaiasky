@@ -135,7 +135,17 @@ public class DatasetManagerWindow extends GenericDialog {
 
     @Override
     protected void build() {
+        build(-1);
+    }
+
+    /**
+     * @param selectTab Tab to select regardless of the automatic choice ({@link #selectedTab} when
+     *                  negative).
+     */
+    private void build(int selectTab) {
         initialized.set(false);
+        // Only the selected tab is rebuilt, so the buttons of the other one would stay reachable.
+        buttonMap.forEach(Map::clear);
         float tabWidth = 500f;
         float width = 1800f;
 
@@ -232,6 +242,8 @@ public class DatasetManagerWindow extends GenericDialog {
                 || (serverDd == null || serverDd.datasets.isEmpty())
                 || (localDd != null && localDd.datasets.size() > 1))
             selectedTab = 1;
+        if (selectTab >= 0)
+            selectedTab = selectTab;
         tabs.setChecked(selectedTab == 0 ? tabAvail.getText().toString() : tabInstalled.getText().toString());
 
         // Data location
@@ -1108,17 +1120,11 @@ public class DatasetManagerWindow extends GenericDialog {
                                     @Override
                                     public void run() {
                                         // Switch to installed tab and select the new dataset.
-                                        selectedTab = 1;
                                         selectedDataset[DatasetMode.INSTALLED.ordinal()] = local;
-                                        reloadAll();
-                                        // After reload, scroll to and highlight the new dataset.
+                                        reloadAll(DatasetMode.INSTALLED.ordinal());
+                                        // After reload, scroll to the new dataset.
                                         GaiaSky.postRunnable(() -> {
-                                            Button targetButton = buttonMap.get(DatasetMode.INSTALLED.ordinal()).get(local.key);
-                                            if (targetButton != null && leftScroll != null) {
-                                                // Scroll so the button is visible.
-                                                Vector2 pos = targetButton.localToAscendantCoordinates(leftScroll, new Vector2(0, 0));
-                                                leftScroll.scrollTo(pos.x, pos.y, targetButton.getWidth(), targetButton.getHeight());
-                                            }
+                                            scrollToDatasetButton(DatasetMode.INSTALLED, local.key);
                                             reloadRightPane(right, local, DatasetMode.INSTALLED);
                                         });
                                     }
@@ -1126,15 +1132,10 @@ public class DatasetManagerWindow extends GenericDialog {
                             } else {
                                 // SERVER.
                                 // Switch to available tab and select the server dataset.
-                                selectedTab = 0;
                                 selectedDataset[DatasetMode.AVAILABLE.ordinal()] = server;
-                                reloadAll();
+                                reloadAll(DatasetMode.AVAILABLE.ordinal());
                                 GaiaSky.postRunnable(() -> {
-                                    Button targetButton = buttonMap.get(DatasetMode.AVAILABLE.ordinal()).get(server.key);
-                                    if (targetButton != null && leftScroll != null) {
-                                        Vector2 pos = targetButton.localToAscendantCoordinates(leftScroll, new Vector2(0, 0));
-                                        leftScroll.scrollTo(pos.x, pos.y, targetButton.getWidth(), targetButton.getHeight());
-                                    }
+                                    scrollToDatasetButton(DatasetMode.AVAILABLE, server.key);
                                     reloadRightPane(right, server, DatasetMode.AVAILABLE);
                                 });
 
@@ -1420,16 +1421,42 @@ public class DatasetManagerWindow extends GenericDialog {
     }
 
     /**
+     * Scrolls the left pane to the button of the given dataset, if that pane is the one on screen.
+     */
+    private void scrollToDatasetButton(DatasetMode mode,
+                                       String key) {
+        if (leftScroll == null) {
+            return;
+        }
+        Button target = buttonMap.get(mode.ordinal()).get(key);
+        // A button of a discarded pane is not in the actor tree of the current scroll pane.
+        if (target == null || target.getStage() == null || !target.isDescendantOf(leftScroll)) {
+            return;
+        }
+        Vector2 pos = target.localToAscendantCoordinates(leftScroll.getActor(), new Vector2(0, 0));
+        leftScroll.scrollTo(pos.x, pos.y, target.getWidth(), target.getHeight());
+    }
+
+    /**
      * Drops the current view and regenerates all window content
      */
     private void reloadAll() {
+        reloadAll(-1);
+    }
+
+    /**
+     * Drops the current view and regenerates all window content, selecting the given tab.
+     *
+     * @param selectTab Tab to select, or -1 to let {@link #build(int)} decide.
+     */
+    private void reloadAll(int selectTab) {
         cleanWatchers();
 
         serverDd = DatasetUtils.instance().buildServerDatasets(null);
         backupScrollValues();
         leftScroll = null;
         content.clear();
-        build();
+        build(selectTab);
         pack();
         restoreScrollValues();
     }
