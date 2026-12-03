@@ -37,8 +37,8 @@ import java.util.function.Consumer;
 public class DownloadHelper {
     private static final Log logger = Logger.getLogger(DownloadHelper.class);
 
-    /** Default timeout is 10 seconds. **/
-    private static final int TIMEOUT = 10_000;
+    /** Default timeout for HTTP(S) requests. **/
+    private static final int TIMEOUT = 20_000;
     /** Modification of {@link NetJavaImpl} to never set doInput to false, as we want to read status codes. **/
     private static final ModifiedNetJavaImpl net = new ModifiedNetJavaImpl();
 
