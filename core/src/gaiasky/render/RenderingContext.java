@@ -8,6 +8,7 @@
 package gaiasky.render;
 
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.math.Vector3;
 import gaiasky.render.api.IPostProcessor.PostProcessBean;
 import gaiasky.util.math.Vector3D;
 
@@ -32,6 +33,8 @@ public class RenderingContext {
     public float scaleFactor;
     /** Side of the cubemap, if any **/
     public CubemapSide cubemapSide = CubemapSide.SIDE_NONE;
+    /** Up of the main camera, used to orient 3D labels in cubemap mode. **/
+    public final Vector3 cubemapUp = new Vector3(0, 1, 0);
     /** Render width and height **/
     private int w, h;
 

@@ -70,7 +70,7 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
         PerspectiveCamera cam = camera.getCamera();
         // Original direction and up (untouched by angleFromZenith)
         dirBackup.set(cam.direction);
-        upBackup.set(cam.direction);
+        upBackup.set(cam.up);
 
         // Backup fov, direction and up.
         fovBackup = cam.fieldOfView;
@@ -86,6 +86,9 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
             dirEffective.rotate(dirUpCrs, -angleFromZenith);
             upEffective.rotate(dirUpCrs, -angleFromZenith);
         }
+
+        // One up for the whole cubemap, or the labels would be oriented differently per side.
+        rc.cubemapUp.set(upEffective);
 
         EventManager.publish(Event.FOV_CMD, this, 90f);
 

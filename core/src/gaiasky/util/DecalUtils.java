@@ -131,7 +131,7 @@ public class DecalUtils {
                                   float size,
                                   ICamera camera,
                                   boolean faceCamera) {
-        drawFont3D(font, batch, text, x, y, z, size, camera, faceCamera, -1, -1);
+        drawFont3D(font, batch, text, x, y, z, size, camera, faceCamera, null, -1, -1);
     }
 
     /**
@@ -150,6 +150,8 @@ public class DecalUtils {
      * @param size           The scale of the font.
      * @param cam            The camera.
      * @param faceCamera     Whether to apply bill-boarding.
+     * @param up             Up vector of the labels when not facing the camera (cubemap mode), or
+     *                       null to use the celestial north.
      * @param minSizeDegrees Minimum visual size of the text in degrees. Zero or negative to disable.
      * @param maxSizeDegrees Maximum visual size of the text in degrees. Zero or negative to disable.
      */
@@ -162,6 +164,7 @@ public class DecalUtils {
                                   double size,
                                   ICamera cam,
                                   boolean faceCamera,
+                                  Vector3 up,
                                   float minSizeDegrees,
                                   float maxSizeDegrees) {
         // Store batch matrices
@@ -177,10 +180,9 @@ public class DecalUtils {
             size = MathUtils.clamp(size, (float) minSize, (float) maxSize);
         }
 
-        // If faceCamera is false (cubemap), we use a global direction.
-        Quaternion rotation = getBillboardRotation(faceCamera ? camera.direction : tmp3.set(x, y, z).nor(),
-                                                   faceCamera ? camera.up : tmp.set(0, 1, 0),
-                                                   qAux);
+        // If faceCamera is false (cubemap), we use the up given by the caller, or a global one.
+        Vector3 upAxis = faceCamera ? camera.up : (up != null ? up : tmp.set(0, 1, 0));
+        Quaternion rotation = getBillboardRotation(faceCamera ? camera.direction : tmp3.set(x, y, z).nor(), upAxis, qAux);
         float sizeF = (float) size;
         batch.getTransformMatrix()
                 .set(camera.combined)
@@ -302,7 +304,12 @@ public class DecalUtils {
      * @param up        the up vector
      */
     public static void setBillboardRotation(Quaternion rotation, Vector3 direction, Vector3 up) {
-        tmp.set(up).crs(direction).nor();
+        tmp.set(up).crs(direction);
+        // Up parallel to the direction: any perpendicular gives a valid frame.
+        if (tmp.len2() < 1.0e-10f) {
+            tmp.set(direction).crs(Math.abs(direction.y) < 0.9f ? Vector3.Y : Vector3.X);
+        }
+        tmp.nor();
         tmp2.set(direction).crs(tmp).nor();
         rotation.setFromAxes(tmp.x, tmp2.x, direction.x, tmp.y, tmp2.y, direction.y, tmp.z, tmp2.z, direction.z);
     }

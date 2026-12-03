@@ -317,7 +317,7 @@ public class LabelView extends RenderView implements I3DTextRenderable {
             // Enable or disable blending
             this.textDepthBuffer();
 
-            DecalUtils.drawFont3D(font, batch, label, (float) pos.x, (float) pos.y, (float) pos.z, size, camera, !rc.isCubemap(), minSizeDegrees, maxSizeDegrees);
+            DecalUtils.drawFont3D(font, batch, label, (float) pos.x, (float) pos.y, (float) pos.z, size, camera, !rc.isCubemap(), rc.cubemapUp, minSizeDegrees, maxSizeDegrees);
         }
     }
 }

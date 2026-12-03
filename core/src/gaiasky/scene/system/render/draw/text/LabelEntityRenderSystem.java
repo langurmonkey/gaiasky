@@ -848,7 +848,7 @@ public class LabelEntityRenderSystem {
             view.textDepthBuffer();
 
             DecalUtils.drawFont3D(font, batch, labelText, (float) labelPosition.x, (float) labelPosition.y, (float) labelPosition.z, size,
-                                  camera, !rc.isCubemap(), minSizeDegrees, maxSizeDegrees);
+                                  camera, !rc.isCubemap(), rc.cubemapUp, minSizeDegrees, maxSizeDegrees);
         }
     }
 }
