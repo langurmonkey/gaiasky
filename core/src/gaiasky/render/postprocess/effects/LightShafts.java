@@ -112,12 +112,6 @@ public final class LightShafts extends PostProcessorEffect {
      * of the effect for the frame, which is zero when no light qualifies.
      */
     private float computeStrength() {
-        var settings = GaiaSky.settings();
-        // The light is projected once for the whole screen, and the depth buffer is only usable then.
-        if (settings.runtime.openXr || settings.program.modeCubemap.active || settings.program.modeStereo.active) {
-            return 0f;
-        }
-
         int best = -1;
         float bestStrength = 0f;
         for (int i = 0; i < nLights; i++) {

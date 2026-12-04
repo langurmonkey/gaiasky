@@ -175,7 +175,7 @@ public class RenderModeStereoscopic extends RenderModeAbstract implements IRende
             camera.setCameraStereoLeft(perspectiveCam);
 
             FrameBuffer fb1 = getFrameBuffer(rw, rh, 1);
-            boolean postProcess = postProcessCapture(ppb, fb1, tw, th, ppb::capture);
+            boolean postProcess = postProcessCapture(ppb, fb1, tw, th, ppb::captureStereo);
             try {
                 sgr.renderScene(camera, t, rc);
             } finally {
@@ -194,7 +194,7 @@ public class RenderModeStereoscopic extends RenderModeAbstract implements IRende
             camera.setCameraStereoRight(perspectiveCam);
 
             FrameBuffer fb2 = getFrameBuffer(rw, rh, 2);
-            postProcess = postProcessCapture(ppb, fb2, tw, th, ppb::capture);
+            postProcess = postProcessCapture(ppb, fb2, tw, th, ppb::captureStereo);
             try {
                 sgr.renderScene(camera, t, rc);
             } finally {
@@ -273,7 +273,7 @@ public class RenderModeStereoscopic extends RenderModeAbstract implements IRende
             camera.setCameraStereoLeft(perspectiveCam);
 
             FrameBuffer fb3d = getFrameBuffer((int) boundsw, (int) boundsh, 3);
-            boolean postProcess = postProcessCapture(ppb, fb3d, (int) boundsw, (int) boundsh, ppb::capture);
+            boolean postProcess = postProcessCapture(ppb, fb3d, (int) boundsw, (int) boundsh, ppb::captureStereo);
             sgr.renderScene(camera, t, rc);
 
             sendOrientationUpdate(perspectiveCam, rw, rh);
@@ -302,7 +302,7 @@ public class RenderModeStereoscopic extends RenderModeAbstract implements IRende
             }
             camera.setCameraStereoRight(perspectiveCam);
 
-            postProcess = postProcessCapture(ppb, fb3d, (int) boundsw, (int) boundsh, ppb::capture);
+            postProcess = postProcessCapture(ppb, fb3d, (int) boundsw, (int) boundsh, ppb::captureStereo);
             sgr.renderScene(camera, t, rc);
 
             sendOrientationUpdate(perspectiveCam, rw, rh);

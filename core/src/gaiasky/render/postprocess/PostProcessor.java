@@ -305,6 +305,10 @@ public final class PostProcessor implements Disposable {
         return capture(this::buildEnabledEffectsListVR);
     }
 
+    public boolean captureStereo() {
+        return capture(this::buildEnabledEffectsListStereo);
+    }
+
     /**
      * Starts capturing the scene, clears the buffer with the clear color specified by {@link #setClearColor(Color)} or
      * {@link #setClearColor(float r, float g, float b, float a)}.
@@ -485,15 +489,22 @@ public final class PostProcessor implements Disposable {
         render(null);
     }
 
-    public int buildEnabledEffectsList(boolean cubemap, boolean reprojection) {
-        if (cubemap) {
+    /**
+     * Builds the enabled effects list for the render mode that is currently active (cubemap, VR, stereo or regular).
+     *
+     * @return The number of enabled effects.
+     */
+    public int buildEnabledEffectsListAutoMode() {
+        var settings = GaiaSky.settings();
+        if (settings.program.modeCubemap.active) {
             return buildEnabledEffectsListCubemap();
-        } else if (reprojection) {
+        } else if (settings.runtime.openXr) {
             return buildEnabledEffectsListVR();
+        } else if (settings.program.modeStereo.active) {
+            return buildEnabledEffectsListStereo();
         } else {
             return buildEnabledEffectsList();
         }
-
     }
 
     public int buildEnabledEffectsList() {
@@ -522,6 +533,17 @@ public final class PostProcessor implements Disposable {
         enabledEffects.clear();
         for (PostProcessorEffect e : effectsManager) {
             if (e.isEnabled() && e.isEnabledInVR()) {
+                enabledEffects.add(e);
+            }
+        }
+
+        return enabledEffects.size;
+    }
+
+    public int buildEnabledEffectsListStereo() {
+        enabledEffects.clear();
+        for (PostProcessorEffect e : effectsManager) {
+            if (e.isEnabled() && e.isEnabledInStereo()) {
                 enabledEffects.add(e);
             }
         }

@@ -16,6 +16,7 @@ public abstract class PostProcessorEffect implements Disposable {
     protected boolean enabled = true;
     protected boolean enabledInCubemap = true;
     protected boolean enabledInVR = true;
+    protected boolean enabledInStereo = true;
 
     /**
      * Array of disposables.
@@ -56,9 +57,21 @@ public abstract class PostProcessorEffect implements Disposable {
         return enabledInVR;
     }
 
-    public void setEnabledOptions(boolean enabledInCubemap, boolean enabledInVR) {
+    public boolean isEnabledInStereo() {
+        return enabledInStereo;
+    }
+
+    /**
+     * Sets the per-render-mode availability of this effect.
+     *
+     * @param enabledInCubemap Whether the effect runs in cubemap (360/planetarium) mode.
+     * @param enabledInVR      Whether the effect runs in VR (OpenXR) mode.
+     * @param enabledInStereo  Whether the effect runs in stereoscopic mode.
+     */
+    public void setEnabledOptions(boolean enabledInCubemap, boolean enabledInVR, boolean enabledInStereo) {
         this.enabledInCubemap = enabledInCubemap;
         this.enabledInVR = enabledInVR;
+        this.enabledInStereo = enabledInStereo;
     }
 
     public void setEnabledInCubemap(boolean enabled) {
@@ -67,6 +80,10 @@ public abstract class PostProcessorEffect implements Disposable {
 
     public void setEnabledInVR(boolean enabled) {
         this.enabledInVR = enabled;
+    }
+
+    public void setEnabledInStereo(boolean enabled) {
+        this.enabledInStereo = enabled;
     }
 
     /**

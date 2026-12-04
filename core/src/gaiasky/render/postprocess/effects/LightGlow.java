@@ -124,9 +124,7 @@ public final class LightGlow extends PostProcessorEffect {
         // Depth buffer of the scene, so that a light does not glow through the objects in front of
         // it. Only usable outside stereo and cubemap, where the lights are projected once.
         var depth = full != null ? full.getDepthBufferTexture() : null;
-        var settings = GaiaSky.settings();
-        var occlusion = depth != null && !settings.runtime.openXr && !settings.program.modeStereo.active
-                && !settings.program.modeCubemap.active;
+        var occlusion = depth != null;
         if (occlusion) {
             var cam = GaiaSky.instance.getICamera();
             glow.setZFarK((float) cam.getFar(), Constants.getCameraK());

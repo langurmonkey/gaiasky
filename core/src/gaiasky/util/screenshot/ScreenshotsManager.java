@@ -136,8 +136,8 @@ public class ScreenshotsManager implements IObserver {
      */
     public String renderToImage(SceneRenderer sceneRenderer, ICamera camera, double dt, PostProcessBean ppb, int width, int height, String folder, String filename, IFileImageRenderer imageRenderer, ImageFormat format, float quality) {
         FrameBuffer frameBuffer = sceneRenderer.getFrameBuffer(width, height);
-        // TODO That's a dirty trick, we should find a better way (i.e. making buildEnabledEffectsList() method public)
-        boolean postprocessing = ppb.pp.buildEnabledEffectsList() > 0;
+        // Use the same effect list the render mode will build when it captures.
+        boolean postprocessing = ppb.pp.buildEnabledEffectsListAutoMode() > 0;
         if (!postprocessing) {
             // If post-processing is not active, we must start the buffer now.
             // Otherwise, it is used in the render method to write the results

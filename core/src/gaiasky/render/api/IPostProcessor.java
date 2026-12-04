@@ -230,6 +230,10 @@ public interface IPostProcessor extends Disposable {
             return pp.captureVR();
         }
 
+        public boolean captureStereo() {
+            return pp.captureStereo();
+        }
+
         public boolean captureNoClear() {
             return pp.captureNoClear();
         }

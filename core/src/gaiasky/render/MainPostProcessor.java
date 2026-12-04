@@ -230,7 +230,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
         lightGlow.setTextureScale(getGlowTextureScale(ss.brightness, ss.glowFactor));
         lightGlow.setBackBufferScale(settings.runtime.openXr ? (float) settings.graphics.backBufferScale : 1);
         lightGlow.setEnabled(!SysUtils.isMac() && glowSettings.active);
-        lightGlow.setEnabledOptions(false, true);
+        lightGlow.setEnabledOptions(false, true, true);
         ppb.add(lightGlow);
         updateGlow(ppb, settings.graphics.quality);
 
@@ -252,15 +252,16 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
         lightShafts.setRadius(shaftsSettings.radius);
         lightShafts.setSamples(shaftsSettings.samples);
         lightShafts.setEnabled(shaftsSettings.active && !safeMode);
-        // The light is projected once for the whole screen: not usable in cubemap or stereo.
-        lightShafts.setEnabledOptions(false, false);
+        // The light is projected once for the whole screen: not usable in cubemap or VR.
+        lightShafts.setEnabledOptions(false, false, true);
         ppb.add(lightShafts);
 
         // CAMERA MOTION BLUR
         var cameraMotionBlur = new CameraMotionBlur(width, height);
         cameraMotionBlur.setBlurScale(GaiaSky.settings().postprocess.motionBlur.strength);
         cameraMotionBlur.setEnabled(settings.postprocess.motionBlur.active && !vr && !safeMode);
-        cameraMotionBlur.setEnabledOptions(false, false);
+        // In stereo each eye is a separate pass: the blur reads a stale previous view matrix and smears the whole frame.
+        cameraMotionBlur.setEnabledOptions(false, true, false);
         ppb.add(cameraMotionBlur);
         updateCameraBlur(ppb);
 
@@ -306,7 +307,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
             pseudoLensFlare.setBaseIntensity(1f);
             pseudoLensFlare.setBias(lensFlareSettings.bias);
             pseudoLensFlare.setBlurPasses(lensFlareSettings.blurPasses);
-            pseudoLensFlare.setEnabledOptions(false, true);
+            pseudoLensFlare.setEnabledOptions(false, true, true);
             ppb.add(pseudoLensFlare);
         } else {
             // TRUE LENS FLARE
@@ -325,7 +326,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
             lensFlare.setLensDirtTexture(lensDirt);
             lensFlare.setLensStarburstTexture(lensStarBurst);
             lensFlare.setEnabled(lensFlareSettings.active);
-            lensFlare.setEnabledOptions(false, true);
+            lensFlare.setEnabledOptions(false, true, true);
             ppb.add(lensFlare);
         }
 
@@ -358,7 +359,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
         curvature.setDistortion(1.2f);
         curvature.setZoom(0.75f);
         curvature.setEnabled(settings.program.modeStereo.active && settings.program.modeStereo.profile == StereoProfile.VR_HEADSET);
-        curvature.setEnabledOptions(false, false);
+        curvature.setEnabledOptions(false, false, true);
         ppb.add(curvature);
 
         // RE-PROJECTION
@@ -366,19 +367,19 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
         reprojection.setFov(GaiaSky.instance.cameraManager.getCamera().fieldOfView);
         reprojection.setMode(settings.postprocess.reprojection.mode.mode);
         reprojection.setEnabled(settings.postprocess.reprojection.active);
-        reprojection.setEnabledOptions(false, false);
+        reprojection.setEnabledOptions(false, false, true);
         ppb.add(reprojection);
 
         // FILM GRAIN
         var grain = new FilmGrain(settings.postprocess.filmGrain.intensity);
-        grain.setEnabledOptions(false, false);
+        grain.setEnabledOptions(true, true, true);
         grain.setEnabled(settings.postprocess.filmGrain.intensity != 0f);
         ppb.add(grain);
 
         // CHROMATIC ABERRATION
         float amount = GaiaSky.settings().postprocess.chromaticAberration.amount * GaiaSky.instance.cameraManager.getFovFactor();
         var aberration = new ChromaticAberration(amount);
-        aberration.setEnabledOptions(false, false);
+        aberration.setEnabledOptions(false, false, true);
         aberration.setEnabled(amount > 0);
         ppb.add(aberration);
 
@@ -416,7 +417,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
                 warpingMesh = new WarpingMesh(data, width, height);
             }
             warpingMesh.setEnabled(true);
-            warpingMesh.setEnabledOptions(false, false);
+            warpingMesh.setEnabledOptions(false, false, true);
             ppb.add(warpingMesh);
 
         }
@@ -429,7 +430,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
                 data.flipY = settings.postprocess.warpingMesh.flipY;
                 WarpingMesh warpingMesh = new WarpingMesh(data, width, height);
                 warpingMesh.setEnabled(true);
-                warpingMesh.setEnabledOptions(false, false);
+                warpingMesh.setEnabledOptions(false, false, true);
                 ppb.add(warpingMesh);
             } else {
                 logger.error("Warping mesh PFM file does not exist: " + settings.postprocess.warpingMesh.pfmFile);
