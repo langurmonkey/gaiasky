@@ -485,7 +485,7 @@ public abstract class AbstractStarGroupDataProvider implements IStarGroupDataPro
             data = new ByteBufferInputStream(mem);
             if (f.toString()
                     .endsWith(".gz")) data = new GZIPInputStream(data);
-            BufferedReader br = new BufferedReader(new InputStreamReader(data));
+        try(var br = new BufferedReader(new InputStreamReader(data))){
             // Read header
             String additionalSplit = ",|\\s+";
             String[] header = br.readLine()
@@ -523,7 +523,8 @@ public abstract class AbstractStarGroupDataProvider implements IStarGroupDataPro
                 additionalCols.values.put(sourceId, vals);
                 i++;
             }
-            br.close();
+        }
+         
         } catch (Exception e) {
             logger.error(e);
         }

@@ -298,6 +298,7 @@ public class BinaryPointDataProvider implements IParticleGroupDataProvider, Bina
                 p = new ParticleExt(id, names, pos.x, pos.y, pos.z, muAlpha, muDelta, radVel, (float) velocityVector.x, (float) velocityVector.y,
                                     (float) velocityVector.z, appMag, absMag, color, size, null);
             }
+            default -> {}
         }
 
         return p;

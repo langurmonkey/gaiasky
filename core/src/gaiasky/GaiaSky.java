@@ -233,10 +233,6 @@ public final class GaiaSky implements ApplicationListener, IObserver {
     /** Global units per pixel. **/
     private float unitsPerPixel = 1;
     /**
-     * Provisional console logger.
-     */
-    private ConsoleLogger consoleLogger;
-    /**
      * List of GUIs.
      */
     private List<IGui> guis;
@@ -428,7 +424,7 @@ public final class GaiaSky implements ApplicationListener, IObserver {
         Timer.instance();
 
         // Console logger.
-        consoleLogger = new ConsoleLogger();
+        new ConsoleLogger();
 
         if (cliArgs.debug) logger.debug("Logging level set to DEBUG");
 

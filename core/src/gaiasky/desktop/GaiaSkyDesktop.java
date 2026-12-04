@@ -201,7 +201,7 @@ public class GaiaSkyDesktop {
             // Init properties file.
             String props = System.getProperty("properties.file");
             if (props == null || props.isEmpty()) {
-                boolean ignored = initConfigFile(cliArgs.vr);
+                initConfigFile(cliArgs.vr);
             }
 
             // Init global configuration.
