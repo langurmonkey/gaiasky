@@ -65,6 +65,19 @@
 
   <releases>
 
+    <release version="4.0.1" date="2026-12-04" urgency="medium">
+      <url>https://gaiasky.space/news/2026/gaiasky_4.0.1</url>
+      <description>
+        <p>This is a bug-fix release. It fixes a crash in the dataset manager, the orientation of 3D labels in cubemap modes, and the blend mask in MPCDI multi-projector installations.</p>
+        <ul>
+          <li>Fixed a crash in the dataset manager and wrong scroll positions in its lists.</li>
+          <li>3D labels in cubemap modes are oriented consistently.</li>
+          <li>MPCDI blend masks and alpha maps are applied correctly, and invalid warp data is rejected.</li>
+          <li>New warp row-order setting (<code>flipY</code>) and longer HTTP(S) timeout.</li>
+        </ul>
+      </description>
+    </release>
+
     <release version="4.0" date="2026-12-02" urgency="high">
       <url>https://gaiasky.space/news/2026/gaiasky_4.0</url>
       <description>

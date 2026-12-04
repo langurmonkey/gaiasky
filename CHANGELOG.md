@@ -1,3 +1,76 @@
+<a name="4.0.1"></a>
+## [4.0.1](https://codeberg.org/gaiasky/gaiasky/releases/tag/4.0.1) (2026-12-04)
+[Full changelog](https://codeberg.org/gaiasky/gaiasky/compare/4.0.0...4.0.1)
+
+### Bug Fixes
+
+- **dataset manager:** Opening the details of a dataset that replaces the one in use no longer crashes, and no longer lands on the wrong tab.
+- **dataset manager:** Each tab keeps its own scroll position again, and installing or selecting a dataset no longer scrolls a list that is not on screen.
+- **labels:** Three-dimensional labels in cubemap modes are oriented from a single up vector instead of the equatorial north.
+- **mpcdi:** The blend mask is sampled in display space and modulates color as well as brightness, and the alpha map declared in the `.mpcdi` container is read and applied.
+- **mpcdi:** Invalid warp data (wrong grid sizes and element counts, out-of-range values, NaN nodes) is rejected instead of drawn, and the ASCII warp mesh reader is hardened against malformed input.
+- **mpcdi:** New warp row-order setting (`flipY`, off by default) for PFM files that store the top row first.
+- **mpcdi:** The geometric warp is applied after the XBRZ upscale.
+- **network:** The HTTP(S) timeout goes from 10 to 20 seconds.
+- **i18n:** Documentation links point to `docs.gaiasky.space` again, and the Bulgarian translation is updated and complete (#952).
+- **metadata:** Tags and categories are updated for the Gaia DR4 release and the description mentions planetarium software.
+
+<a name="4.0.0"></a>
+## [4.0.0](https://codeberg.org/gaiasky/gaiasky/releases/tag/4.0.0) (2026-12-02)
+[Full changelog](https://codeberg.org/gaiasky/gaiasky/compare/3.9.2...4.0.0)
+
+This is a major release, accompanying the Gaia DR4 data release.
+
+### Features
+
+- **datasets:** New datasets based on Gaia DR4.
+- **galaxies:** Galaxies from the procedural generator can be rendered as volumes, with each component authored separately and exported.
+- **galaxies:** Dust lanes can hide what lies behind them, and gain structure (kinks, spurs, clumps, arms that are not perfect curves, lanes that change width).
+- **galaxies:** A noise mask can break any component into clumps and filaments.
+- **galaxies:** Galaxies are drawn in the correct order with respect to planets and to each other.
+- **galaxies:** The Milky Way volume script generates a dimmer, more realistic bulge and gas.
+- **stars:** Nearby stars are drawn by a single method, so the glow and corona blend smoothly from a point to a disc. The "render stars as spheres" option is removed.
+- **light shafts:** New light shafts (god rays) around a nearby star in view, blocked by whatever stands in front of it, with a strength setting and quality controls. Replaces the old light scattering effect.
+- **particles:** Particle effects are proper streaks drawn from real geometry, and much cheaper. The old implementation is gone.
+- **camera:** The camera speed follows a smooth curve across the whole range of distances, and behaves the same with a distance scale as without it.
+- **camera:** Satellite and spacecraft sizes in VR are scaled more gently with the distance scale.
+- **camera:** New toggle in the gamepad/VR camera settings to enable or disable the star distance speed scaling.
+- **objects:** Bodies can be oriented from their IAU rotation pole instead of an axial tilt and an inclination.
+- **orbits:** Orbital elements can declare the plane they are measured in (parent-inherited, parent's equator, parent's orbital plane, ecliptic, or Laplace plane), following the JPL conventions.
+- **objects:** New `inheritOpacity` setting detaches an object from the brightness fade of its parent, which volumes need to stay visible.
+- **orbits:** Orbital element groups accept several names per object.
+- **datasets:** Particle and star catalogs can ship quality-specific files. First user is the Saturn rings dataset.
+- **models:** Models without texture coordinates get them generated automatically, so they can be textured from the object description (used for DAMIT asteroid models).
+- **orbits:** Orbits of asteroids and other element sets no longer jitter on macOS, by solving their positions on the CPU.
+- **filters:** The dataset filter supports categorical attributes, with tooltips for value ranges and categories.
+- **settings:** The distance scale of desktop and VR mode is a configuration setting instead of being fixed in the program.
+- **interface:** New splash image for Gaia Sky 4, commemorating the Gaia launch and the Gaia DR4 release.
+- **clouds:** Scaffolding to support volumetric clouds (WIP).
+
+### Bug Fixes
+
+- **atmosphere:** Atmospheres are no longer blended additively, so a lit daytime sky hides the Milky Way and the stars instead of being washed out.
+- **atmosphere:** The Sun stays visible inside the atmosphere, and an eclipse dims the sky and brings the stars back.
+- **rendering:** Shadows on planets are decoded correctly, fixing the opacity of shadowed areas and the black band past the shadow map edge.
+- **rendering:** Instanced sets (stars, particles) no longer draw stale or wrong numbers of items after being rebuilt.
+- **rendering:** Volumes no longer erase the passes drawn after them, which fixes the aurora.
+- **rendering:** Volumes no longer vanish entirely at very large distance scales.
+- **rendering:** Color correction (levels) no longer applies gamma twice.
+- **vr:** Planets are no longer left untiled, and the atmospheric fog no longer blows out, with a distance scale other than 1.
+- **vr:** Particles and element sets keep their apparent size at large distance scales, and Saturn's shadows no longer break.
+- **labels:** Annotation labels reappear with large distance scale settings, and labels of billboard groups no longer come out at the wrong size.
+- **camera:** Camera speed is no longer pinned to a crawl by bodies that have already faded out.
+- **interface:** Tab no longer moves the keyboard focus out of the dialog or window you are in.
+- **interface:** The keyboard focus goes straight to the filter field when opening the dataset manager, and `f` focuses the filter.
+- **interface:** Dataset visibility icons work again in the scene context menu.
+- **interface:** The elevation scale slider is only shown when it applies, the version listing of `-v` is aligned, and welcome and loading backgrounds use linear filtering.
+- **orbits:** Orbits built from TLE were one day off in their epoch. Fixes [#826](https://codeberg.org/gaiasky/gaiasky/issues/826).
+- **time:** Starting the time no longer crashes when an object's coordinates are missing. Part of [#941](https://codeberg.org/gaiasky/gaiasky/issues/941).
+- **datasets:** Reading octal-tree datasets no longer produces wrong indices and bounds. Part of [#944](https://codeberg.org/gaiasky/gaiasky/issues/944).
+- **datasets:** A malformed or empty body no longer crashes the program.
+- **i18n:** Charon added to the Italian translation of object names. Fixes [#949](https://codeberg.org/gaiasky/gaiasky/issues/949).
+- **macos:** The `gaiasky://` URL protocol handler is off by default, which brings back the native window controls. Fixes [#948](https://codeberg.org/gaiasky/gaiasky/issues/948).
+
 <a name="3.9.2"></a>
 ## [3.9.2](https://codeberg.org/gaiasky/gaiasky/releases/tag/3.9.2) (2026-10-27)
 [Full changelog](https://codeberg.org/gaiasky/gaiasky/compare/3.9.1...3.9.2)
