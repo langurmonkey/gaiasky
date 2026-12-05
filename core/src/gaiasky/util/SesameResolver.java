@@ -79,7 +79,10 @@ public class SesameResolver {
         GaiaSky.instance.getExecutorService().submit(() -> {
             Result result = null;
             String error = null;
-            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(TIMEOUT_S)).build()) {
+            try (HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(TIMEOUT_S))
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build()) {
                 HttpRequest request = HttpRequest.newBuilder()
                         .uri(URI.create(query))
                         .timeout(Duration.ofSeconds(TIMEOUT_S))
