@@ -14,6 +14,7 @@ import gaiasky.GaiaSky;
 import gaiasky.util.Logger;
 import gaiasky.util.SysUtils;
 import gaiasky.util.i18n.I18n;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL32;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GL41;
@@ -24,9 +25,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 
 import static org.lwjgl.opengl.GL20.glDeleteShader;
@@ -46,6 +47,11 @@ public class ShaderCache {
     private final static String DEFAULT_SHADER_NAME = "default";
 
     private final boolean cacheEnabled;
+
+    /**
+     * Directory holding the binaries cached for this GPU/driver combination.
+     **/
+    private Path cacheDir;
 
     /**
      * Int buffer for types.
@@ -89,6 +95,45 @@ public class ShaderCache {
         return program;
     }
 
+    /**
+     * Returns the cache directory for this GPU/driver combination. Program binaries are only portable across
+     * identical hardware and driver, so each driver gets its own subdirectory of the shader cache root.
+     *
+     * @return The driver-specific cache directory, created if it does not exist.
+     */
+    private Path getCacheDir() {
+        if (cacheDir == null) {
+            cacheDir = SysUtils.getShaderCacheDir().resolve(driverTag());
+            try {
+                Files.createDirectories(cacheDir);
+            } catch (IOException e) {
+                logger.error(e);
+            }
+            logger.info("Shader cache directory: " + cacheDir);
+        }
+        return cacheDir;
+    }
+
+    /**
+     * Builds a filesystem-safe tag from the GL vendor, renderer and version strings. The version string carries
+     * the driver version, so a driver update lands in a different directory.
+     */
+    private static String driverTag() {
+        String raw = safeGlString(GL11.GL_VENDOR) + "_" + safeGlString(GL11.GL_RENDERER) + "_" + safeGlString(GL11.GL_VERSION);
+        // Keep alphanumerics and dots, collapse everything else.
+        String tag = raw.replaceAll("[^a-zA-Z0-9.]+", "-").replaceAll("(^-+|-+$)", "");
+        if (tag.length() > 96) {
+            tag = tag.substring(0, 96);
+        }
+        // Disambiguate tags that were truncated.
+        return tag + "-" + Integer.toHexString(raw.hashCode());
+    }
+
+    private static String safeGlString(int name) {
+        String value = GL11.glGetString(name);
+        return value == null ? "unknown" : value;
+    }
+
 
     public void clear() {
         log = null;
@@ -118,7 +163,7 @@ public class ShaderCache {
         int program = -1;
 
         var hash = code.hashCode();
-        var cacheLocation = SysUtils.getShaderCacheDir();
+        var cacheLocation = getCacheDir();
 
         try {
             Files.createDirectories(cacheLocation);
@@ -143,17 +188,24 @@ public class ShaderCache {
                         var bytes = Files.readAllBytes(cacheFile);
                         var buffer = ByteBuffer.allocateDirect(bytes.length);
                         buffer.put(bytes);
-                        var s = new String(bytes, StandardCharsets.UTF_8);
                         buffer.rewind();
 
                         program = createProgram();
                         GL41.glProgramBinary(program, formatInt, buffer);
 
+                        intBuffer.rewind();
                         GL33.glGetProgramiv(program, GL33.GL_LINK_STATUS, intBuffer);
                         int linked = intBuffer.get(0);
                         if (linked == 0) {
+                            // Stale binary (driver update, other GPU); drop it so it is not retried every launch.
                             log = GL33.glGetProgramInfoLog(program);
+                            GL33.glDeleteProgram(program);
                             program = -1;
+                            try {
+                                Files.deleteIfExists(cacheFile);
+                            } catch (IOException e) {
+                                logger.error(e);
+                            }
                         }
                         return program;
 
@@ -185,12 +237,18 @@ public class ShaderCache {
         }
 
         var hash = code.hashCode();
-        var cacheLocation = SysUtils.getShaderCacheDir();
+        var cacheLocation = getCacheDir();
 
         len.rewind();
         GL33.glGetProgramiv(program, GL41.GL_PROGRAM_BINARY_LENGTH, len);
         int binaryLength = len.get();
         len.rewind();
+
+        // The driver may have no binary for this program; that is not an error, we just skip the cache.
+        if (binaryLength <= 0) {
+            logger.debug("No program binary available for '" + name + "', skipping cache");
+            return false;
+        }
 
         // Get binary shader.
         if (byteBuffer.capacity() < binaryLength) {
@@ -198,6 +256,14 @@ public class ShaderCache {
         } else {
             byteBuffer.clear();
         }
+        byteBuffer.limit(binaryLength);
+
+        // Drain stale errors so a pending one from elsewhere is not blamed on this call.
+        while (GL41.glGetError() != GL41.GL_NO_ERROR) {
+            // Keep draining.
+        }
+
+        format.rewind();
         GL41.glGetProgramBinary(program, len, format, byteBuffer);
 
         int err = GL41.glGetError();
@@ -219,8 +285,8 @@ public class ShaderCache {
             }
             return true;
         } else {
-            String log = GL33.glGetProgramInfoLog(program);
-            logger.error(log);
+            // Not a failure: the program is linked, it just cannot be serialised by this driver.
+            logger.debug(String.format("Shader '%s' could not be cached (GL error %d, empty info log means the program linked fine)", name, err));
             return false;
         }
     }
@@ -273,7 +339,7 @@ public class ShaderCache {
                 return new int[]{GL41.GL_FALSE, program, vertexShaderHandle, controlShaderHandle, evaluationShaderHandle, fragmentShaderHandle};
             } else {
                 // Cache.
-                if (putInCache(program, name, vertexShader + controlShaderHandle + evaluationShaderHandle + fragmentShader)) {
+                if (putInCache(program, name, vertexShader + tessControlShader + tessEvalShader + fragmentShader)) {
                     logger.debug("Shader " + name + " saved to cache");
                 }
             }
@@ -282,7 +348,7 @@ public class ShaderCache {
         } else {
             logger.debug(I18n.msg("notif.shader.cache", name));
         }
-        return new int[]{program, 0, 0, 0, 0};
+        return new int[]{GL41.GL_TRUE, program, 0, 0, 0, 0};
 
     }
 
@@ -339,7 +405,7 @@ public class ShaderCache {
         } else {
             logger.debug(I18n.msg("notif.shader.cache", name));
         }
-        return new int[]{program, 0, 0, 0};
+        return new int[]{GL41.GL_TRUE, program, 0, 0, 0};
     }
 
     /**
@@ -396,7 +462,7 @@ public class ShaderCache {
         } else {
             logger.debug(I18n.msg("notif.shader.cache", name));
         }
-        return new int[]{program, 0, 0};
+        return new int[]{GL41.GL_TRUE, program, 0, 0};
     }
 
     /**
@@ -494,12 +560,23 @@ public class ShaderCache {
         return shader;
     }
 
+    /**
+     * Asks the driver to keep the program's serialisable form. Binaries are only guaranteed to be retrievable
+     * if this hint is set before linking; without it {@code glGetProgramBinary} may fail with GL_INVALID_OPERATION.
+     */
+    private void setRetrievableHint(int program) {
+        if (cacheEnabled) {
+            GL41.glProgramParameteri(program, GL41.GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL41.GL_TRUE);
+        }
+    }
+
     private int linkProgram(int program,
                             int computeShaderHandle) {
 
         if (program == -1)
             return -1;
 
+        setRetrievableHint(program);
         GL41.glAttachShader(program, computeShaderHandle);
         GL41.glLinkProgram(program);
         GL41.glDetachShader(program, computeShaderHandle);
@@ -522,6 +599,7 @@ public class ShaderCache {
         if (program == -1)
             return -1;
 
+        setRetrievableHint(program);
         GL33.glAttachShader(program, vertexShaderHandle);
         GL33.glAttachShader(program, fragmentShaderHandle);
         GL33.glLinkProgram(program);
@@ -545,6 +623,7 @@ public class ShaderCache {
         if (program == -1)
             return -1;
 
+        setRetrievableHint(program);
         GL33.glAttachShader(program, vertexShaderHandle);
         GL33.glAttachShader(program, geometryShaderHandle);
         GL33.glAttachShader(program, fragmentShaderHandle);
@@ -571,6 +650,7 @@ public class ShaderCache {
 
         if (program == -1) return -1;
 
+        setRetrievableHint(program);
         GL41.glAttachShader(program, vertexShaderHandle);
         GL41.glAttachShader(program, controlShaderHandle);
         GL41.glAttachShader(program, evaluationShaderHandle);
