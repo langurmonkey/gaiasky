@@ -487,7 +487,7 @@ public class SceneContextMenu extends ContextMenu {
         // Bookmarks
         addSeparator();
         if (candidate != null && candidate.isValid()) {
-            MenuItem bookmarkObject = new MenuItem(I18n.msg("context.bookmark.object", candidateNameShort), skin, skin.getDrawable("iconic-star"));
+            MenuItem bookmarkObject = new MenuItem(I18n.msg("context.bookmark.object", candidateNameShort), skin, skin.getDrawable("iconic-bookmark"));
             bookmarkObject.addListener(event -> {
                 if (event instanceof ChangeEvent) {
                     EventManager.publish(Event.BOOKMARKS_ADD, this, candidateName, false);
@@ -497,7 +497,7 @@ public class SceneContextMenu extends ContextMenu {
             addItem(bookmarkObject);
         }
 
-        MenuItem bookmarkPosition = new MenuItem(I18n.msg("context.bookmark.pos"), skin, skin.getDrawable("iconic-star"));
+        MenuItem bookmarkPosition = new MenuItem(I18n.msg("context.bookmark.pos"), skin, skin.getDrawable("iconic-bookmark"));
         bookmarkPosition.addListener(event ->
 
                                      {

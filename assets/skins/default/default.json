@@ -559,8 +559,8 @@
   },
   "com.badlogic.gdx.scenes.scene2d.ui.ImageButton$ImageButtonStyle": {
     "bookmark": {
-      "imageUp": "iconic-star-gray",
-      "imageChecked": "iconic-star"
+      "imageUp": "iconic-bookmark-gray",
+      "imageChecked": "iconic-bookmark"
     },
     "edit": {
       "imageUp": "edit-icon"
