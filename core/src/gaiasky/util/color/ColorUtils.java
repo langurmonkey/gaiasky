@@ -406,15 +406,24 @@ public class ColorUtils {
     }
 
     /**
-     * Converts the color index B-V to RGB model. See <a href=
-     * "http://stackoverflow.com/questions/21977786/star-b-v-color-index-to-apparent-rgb-color">here</a>
+     * Converts the color index B-V to RGB model. Adapted from <a href=
+     * "http://stackoverflow.com/questions/21977786/star-b-v-color-index-to-apparent-rgb-color">this source</a>.
      *
      * @param bv The B-V color index
      *
      * @return The RGB as a float array in [0..1]
      */
     public static float[] BVtoRGB(double bv) {
-        double t = 4600 * ((1 / ((0.92 * bv) + 1.7)) + (1 / ((0.92 * bv) + 0.62)));
+        if (!Double.isFinite(bv)) {
+            // Missing or invalid colour index: white instead of the black disk the xy fits produce.
+            return new float[]{1f, 1f, 1f, 0f};
+        }
+        // The xy fits are only valid in 1667-25000 K, which Ballesteros maps to B-V in [-0.4408, 4.7948]
+        // (it has a pole at -0.674). Clamp the index, not the temperature, or negative temperatures
+        // would land on the cool end and render hot stars deep red.
+        bv = MathUtilsDouble.clamp(bv, -0.4408, 4.7948);
+        // Clamp again on t: the endpoints above sit within rounding of the fit limits.
+        double t = MathUtilsDouble.clamp(4600 * ((1 / ((0.92 * bv) + 1.7)) + (1 / ((0.92 * bv) + 0.62))), 1667, 25000);
         // t to xyY
         double x = 0, y = 0;
 
