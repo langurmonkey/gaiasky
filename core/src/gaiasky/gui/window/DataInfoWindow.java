@@ -13,14 +13,18 @@ import com.badlogic.gdx.Net.HttpMethods;
 import com.badlogic.gdx.Net.HttpResponseListener;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.net.HttpStatus;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener.ChangeEvent;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import gaiasky.GaiaSky;
 import gaiasky.data.util.GlobalResources;
+import gaiasky.event.Event;
+import gaiasky.event.EventManager;
 import gaiasky.gui.api.LinkListener;
 import gaiasky.render.ComponentTypes;
 import gaiasky.scene.Mapper;
@@ -42,19 +46,25 @@ import gaiasky.util.ucd.UCD;
 import org.apache.commons.io.FilenameUtils;
 import uk.ac.starlink.table.ColumnInfo;
 
+import java.io.BufferedWriter;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStreamWriter;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -109,6 +119,10 @@ public class DataInfoWindow extends GenericDialog {
     private OwnScrollPane scroll;
     private final JsonReader reader;
     private Cell<?> linkCell;
+    /** Data currently displayed in the local data table, with English keys, used for the JSON export. **/
+    private final Map<String, String> exportData = new LinkedHashMap<>();
+    /** Name of the object currently displayed, used to build the export file name. **/
+    private String currentObjectName;
 
     private final float pad;
 
@@ -149,15 +163,19 @@ public class DataInfoWindow extends GenericDialog {
         tracked.request = request;
         tracked.tag = tag;
         tracked.incomeTime = System.currentTimeMillis();
-        inFlightRequests.add(tracked);
+        // Response callbacks run on the libGDX net thread, so guard every access to the list.
+        synchronized (inFlightRequests) {
+            inFlightRequests.add(tracked);
+        }
 
         // Avoid Wikipedia rate limit by spacing requests by at least 1 second.
         var now = System.currentTimeMillis();
         if (now - lastTrackedRequest < REQUEST_WAIT_MS) {
             try {
-                Thread.sleep(now - lastTrackedRequest);
+                Thread.sleep(REQUEST_WAIT_MS - (now - lastTrackedRequest));
             } catch (InterruptedException e) {
                 logger.error("Error waiting to do next HTTP request", e);
+                Thread.currentThread().interrupt();
             }
         }
 
@@ -169,41 +187,51 @@ public class DataInfoWindow extends GenericDialog {
                 @Override
                 public void handleHttpResponse(Net.HttpResponse httpResponse) {
                     listener.handleHttpResponse(httpResponse);
-                    inFlightRequests.remove(tracked);
+                    removeTracked(tracked);
                     tracked.isCompleted = true;
                 }
 
                 @Override
                 public void failed(Throwable t) {
                     listener.failed(t);
-                    inFlightRequests.remove(tracked);
+                    removeTracked(tracked);
                     tracked.isCompleted = true;
                 }
 
                 @Override
                 public void cancelled() {
                     listener.cancelled();
-                    inFlightRequests.remove(tracked);
+                    removeTracked(tracked);
                     tracked.isCancelled = true;
                 }
             });
         }
     }
 
+    /** Removes the given request from the list of in-flight requests. **/
+    private void removeTracked(TrackedRequest tracked) {
+        synchronized (inFlightRequests) {
+            inFlightRequests.remove(tracked);
+        }
+    }
+
     /** Cancels all current HTTP requests that have not yet finished. **/
     private void cancelCurrentRequests() {
-        for (var req : inFlightRequests) {
-            if (!req.isCancelled || !req.isCompleted) {
-                if (req.startTime <= 0) {
-                    // Request has not been sent yet.
-                    req.isCancelled = true;
-                } else {
-                    // Request has been sent, just cancel it.
-                    Gdx.net.cancelHttpRequest(req.request);
-                }
+        // Iterate over a copy under the lock: callbacks may mutate the list from the net thread.
+        TrackedRequest[] snapshot;
+        synchronized (inFlightRequests) {
+            snapshot = inFlightRequests.toArray(new TrackedRequest[0]);
+        }
+        for (var req : snapshot) {
+            if (req.startTime <= 0) {
+                // Not sent yet: nothing to cancel at the network level, just mark and drop it.
+                req.isCancelled = true;
+                removeTracked(req);
+            } else if (!req.isCancelled) {
+                // Request has been sent, cancel it. The callback removes it from the list.
+                Gdx.net.cancelHttpRequest(req.request);
             }
         }
-
     }
 
     public DataInfoWindow(Stage stg,
@@ -300,6 +328,42 @@ public class DataInfoWindow extends GenericDialog {
 
         content.add(scroll).left().expandX().expandY().row();
         getTitleTable().align(Align.left);
+
+        // Export buttons.
+        HorizontalGroup buttons = new HorizontalGroup();
+        buttons.pad(pad);
+        buttons.space(pad);
+        var bw = 320;
+        var bh = 50;
+
+        var copy = new OwnTextIconButton(I18n.msg("gui.clipboard.copy"), skin, "clipboard");
+        copy.setName("copy to clipboard");
+        copy.setSize(bw, bh);
+        copy.pad(pad10);
+        copy.setTooltip(I18n.msg("gui.clipboard.copy"));
+        copy.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                copyToClipboard();
+                return true;
+            }
+            return false;
+        });
+        buttons.addActor(copy);
+
+        var export = new OwnTextIconButton(I18n.msg("gui.log.export"), skin, "export");
+        export.setName("export data");
+        export.setSize(bw, bh);
+        export.pad(pad10);
+        export.setTooltip(I18n.msg("gui.log.export"));
+        export.addListener((event) -> {
+            if (event instanceof ChangeEvent) {
+                exportToFile();
+            }
+            return false;
+        });
+        buttons.addActor(export);
+
+        content.add(buttons).center().align(Align.center);
 
         pack();
     }
@@ -568,6 +632,9 @@ public class DataInfoWindow extends GenericDialog {
      */
     private void fetchData(FocusView object) {
 
+        exportData.clear();
+        currentObjectName = object.getLocalizedName();
+
         OwnLabel title = new OwnLabel(I18n.msg("gui.focusinfo.data.local"), skin, "header");
         dataTable.add(title).colspan(2).left().padBottom(pad34).row();
 
@@ -641,6 +708,7 @@ public class DataInfoWindow extends GenericDialog {
 
             // Add to table.
             dataTable.add(t).left().colspan(2).padBottom(padBottom).row();
+            exportData.put("procedurally_generated", "true");
         }
     }
 
@@ -654,8 +722,7 @@ public class DataInfoWindow extends GenericDialog {
         } catch (Exception e) {
             objectType.setText("");
         }
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.type"))).left().padRight(pad20).padBottom(padBottom);
-        dataTable.add(objectType).left().padBottom(padBottom).row();
+        addDataRow("gui.focusinfo.type", "type", objectType, objectType.getText().toString());
     }
 
     private void addId(FocusView object) {
@@ -689,6 +756,7 @@ public class DataInfoWindow extends GenericDialog {
         }
         dataTable.add(getLabel(I18n.msg("gui.focusinfo.id"))).left().padRight(pad20).padBottom(padBottom);
         dataTable.add(hg(focusId, focusIdExpand)).left().padBottom(padBottom).row();
+        exportData.put("id", id);
     }
 
     private void addNames(FocusView object) {
@@ -727,6 +795,9 @@ public class DataInfoWindow extends GenericDialog {
         }
         dataTable.add(getLabel(I18n.msg("gui.focusinfo.names"))).left().padRight(pad20).padBottom(padBottom);
         dataTable.add(focusNames).left().padBottom(padBottom).row();
+        if (names != null && names.length > 0) {
+            exportData.put("names", String.join(", ", names));
+        }
     }
 
     private void addCoordinates(FocusView object) {
@@ -743,10 +814,8 @@ public class DataInfoWindow extends GenericDialog {
             focusRA.setText(nf.format(MathUtilsDouble.radDeg * pos.x % 360) + deg);
             focusDEC.setText(nf.format(MathUtilsDouble.radDeg * pos.y % 360) + deg);
         }
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.alpha"))).padBottom(padBottom).left();
-        dataTable.add(focusRA).left().padBottom(padBottom).row();
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.delta"))).padBottom(padBottom).left();
-        dataTable.add(focusDEC).left().padBottom(padBottom).row();
+        addDataRow("gui.focusinfo.alpha", "alpha", focusRA, focusRA.getText().toString());
+        addDataRow("gui.focusinfo.delta", "delta", focusDEC, focusDEC.getText().toString());
     }
 
     private void addProperMotions(FocusView object) {
@@ -759,20 +828,16 @@ public class DataInfoWindow extends GenericDialog {
         } else {
             focusRadVel.setText(I18n.msg("gui.focusinfo.na"));
         }
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.mualpha"))).left().padBottom(padBottom);
-        dataTable.add(focusMuAlpha).left().padBottom(padBottom).row();
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.mudelta"))).padBottom(padBottom).left();
-        dataTable.add(focusMuDelta).left().padBottom(padBottom).row();
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.radvel"))).padBottom(padBottom).left();
-        dataTable.add(focusRadVel).left().padBottom(padBottom).row();
+        addDataRow("gui.focusinfo.mualpha", "mu_alpha", focusMuAlpha, focusMuAlpha.getText().toString());
+        addDataRow("gui.focusinfo.mudelta", "mu_delta", focusMuDelta, focusMuDelta.getText().toString());
+        addDataRow("gui.focusinfo.radvel", "radial_velocity", focusRadVel, focusRadVel.getText().toString());
     }
 
     private void addRadius(FocusView object) {
         // Radius.
         var focusRadius = new OwnLabel("", skin, contentStyle);
         focusRadius.setText(GlobalResources.formatNumber(object.getRadius() * Constants.U_TO_KM) + " " + I18n.msg("gui.unit.km"));
-        dataTable.add(getLabel(I18n.msg("gui.focusinfo.radius"))).left().padRight(pad20).padBottom(padBottom);
-        dataTable.add(focusRadius).left().padBottom(padBottom).row();
+        addDataRow("gui.focusinfo.radius", "radius", focusRadius, focusRadius.getText().toString());
     }
 
     private void addExtraSet(ParticleSet set,
@@ -823,6 +888,7 @@ public class DataInfoWindow extends GenericDialog {
 
             dataTable.add(columnGroup).left().padRight(pad20).padBottom(padBottom);
             dataTable.add(valueLabel).left().padBottom(padBottom).row();
+            exportData.put(ucd.colName, valueLabel.getText().toString());
         }
     }
 
@@ -832,6 +898,7 @@ public class DataInfoWindow extends GenericDialog {
             for (var entry : map.entries()) {
                 dataTable.add(getLabel(TextUtils.capitalise(entry.key))).padBottom(padBottom).left();
                 dataTable.add(entry.value.toString()).left().padBottom(padBottom).row();
+                exportData.put(entry.key, entry.value.toString());
             }
         }
     }
@@ -840,6 +907,78 @@ public class DataInfoWindow extends GenericDialog {
         var label = new OwnLabel(text, skin, colNameStyle);
         label.setWidth(Math.max(label.getWidth(), 300f));
         return label;
+    }
+
+    /**
+     * Adds a row to the local data table and records its value for the JSON export.
+     *
+     * @param labelKey    The i18n key of the row label.
+     * @param exportKey   The English key to use in the export, or {@code null} to skip the export.
+     * @param value       The actor to display as value.
+     * @param exportValue The plain text to use in the export, or {@code null} to skip the export.
+     */
+    private void addDataRow(String labelKey,
+                            String exportKey,
+                            Actor value,
+                            String exportValue) {
+        dataTable.add(getLabel(I18n.msg(labelKey))).left().padRight(pad20).padBottom(padBottom);
+        dataTable.add(value).left().padBottom(padBottom).row();
+        if (exportKey != null && exportValue != null) {
+            exportData.put(exportKey, exportValue);
+        }
+    }
+
+    /**
+     * Builds the JSON representation of the data currently shown in the window. Keys are always in
+     * English, regardless of the current UI language.
+     *
+     * @return A JSON object as a string.
+     */
+    private String toJson() {
+        var sb = new StringBuilder("{\n");
+        int i = 0;
+        for (var entry : exportData.entrySet()) {
+            sb.append("  \"").append(TextUtils.escape(entry.getKey()))
+              .append("\": \"").append(TextUtils.escape(entry.getValue())).append("\"");
+            if (++i < exportData.size()) {
+                sb.append(",");
+            }
+            sb.append("\n");
+        }
+        sb.append("}");
+        return sb.toString();
+    }
+
+    /**
+     * Copies the data currently shown in the window to the clipboard as a JSON object.
+     */
+    private void copyToClipboard() {
+        Gdx.app.getClipboard().setContents(toJson());
+        EventManager.publish(Event.POST_POPUP_NOTIFICATION, this, I18n.msg("gui.focusinfo.export.done"));
+    }
+
+    /**
+     * Exports the data currently shown in the window to a JSON file in the data directory.
+     */
+    private void exportToFile() {
+        var safeName = (currentObjectName == null ? "object" : currentObjectName)
+                .replaceAll("[^a-zA-Z0-9._-]", "_");
+        var filename = Instant.now().toString().replace(":", "-") + "_" + safeName + "_data.json";
+        Path file = SysUtils.getExportDir().resolve(filename);
+
+        try {
+            // The export directory lives under the data directory, which the user can change at runtime.
+            Files.createDirectories(file.getParent());
+            try (var writer = new BufferedWriter(new OutputStreamWriter(
+                    new FileOutputStream(file.toFile()), StandardCharsets.UTF_8))) {
+                writer.write(toJson());
+            }
+        } catch (Exception e) {
+            logger.error("Error exporting object data to file: " + file, e);
+            EventManager.publish(Event.POST_POPUP_NOTIFICATION, this, I18n.msg("gui.focusinfo.export.error"), -1f);
+            return;
+        }
+        EventManager.publish(Event.POST_POPUP_NOTIFICATION, this, I18n.msg("gui.focusinfo.export.ok", file.toAbsolutePath()), -1f);
     }
 
     /**

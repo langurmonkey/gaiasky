@@ -76,6 +76,7 @@ public class SysUtils {
     private static final String SHADER_OUT_DIR_NAME = "shaders";
     private static final String SHADER_CACHE_DIR_NAME = "shadercache";
     private static final String LOG_DIR_NAME = "log";
+    private static final String EXPORT_DIR_NAME = "export";
     public static final String TMP_DIR_NAME = "tmp";
     public static final String CACHE_DIR_NAME = "cache";
     public static final String PROCEDURAL_TEX_DIR_NAME = "procedural-planet-textures";
@@ -132,6 +133,7 @@ public class SysUtils {
             Files.createDirectories(getDefaultScreenshotsDir());
             Files.createDirectories(getDefaultMappingsDir());
             Files.createDirectories(getDefaultBookmarksDir());
+            Files.createDirectories(getExportDir());
         } catch (IOException e) {
             logger.error(e);
         }
@@ -361,6 +363,15 @@ public class SysUtils {
      */
     public static Path getLogDir() {
         return getDataDir().resolve(LOG_DIR_NAME);
+    }
+
+    /**
+     * Gets a file pointer to the export directory.
+     *
+     * @return A pointer to the export directory.
+     */
+    public static Path getExportDir() {
+        return getDataDir().resolve(EXPORT_DIR_NAME);
     }
 
     /**

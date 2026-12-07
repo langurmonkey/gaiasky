@@ -160,8 +160,7 @@ public class LogWindow extends GenericDialog {
     private void export() {
         String filename = Instant.now().toString() + "_gaiasky.log";
         filename = filename.replace(":", "-");
-        Path gsHome = SysUtils.getDataDir();
-        Path log = gsHome.resolve(filename);
+        Path log = SysUtils.getLogDir().resolve(filename);
 
         try {
             FileWriter fw = new FileWriter(log.toFile());
