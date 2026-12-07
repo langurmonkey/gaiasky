@@ -458,14 +458,14 @@ public class ColorUtils {
         return cc;
     }
 
-    private static float correctGamma(double clinear) {
+    private static float correctGamma(double channelLinear) {
         float result;
-        if (clinear <= 0.0031308) {
-            result = 12.92f * (float) clinear;
+        if (channelLinear <= 0.0031308) {
+            result = 12.92f * (float) channelLinear;
         } else {
             // use 0.05 for pale colors, 0.5 for vivid colors
             float a = 0.5f;
-            result = (float) ((1 + a) * FastMath.pow(clinear, 1 / 2.4f) - a);
+            result = (float) ((1 + a) * FastMath.pow(channelLinear, 1 / 2.4f) - a);
         }
         return result;
     }
