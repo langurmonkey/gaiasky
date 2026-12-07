@@ -77,9 +77,7 @@ public class BackgroundModelInitializer extends AbstractInitSystem {
     }
 
     private void setUpBackgroundModel(Entity entity, Body body, GraphNode graph, Model model) {
-        var label = Mapper.label.get(entity);
-
-        updateLocalTransform(entity, body, graph);
+       updateLocalTransform(entity, body, graph);
 
         // Model
         model.model.doneLoading(AssetBean.manager(), graph.localTransform, body.color);

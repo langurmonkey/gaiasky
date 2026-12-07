@@ -18,6 +18,8 @@ public enum RenderGroup {
      * A skybox rendered with a cubemap.
      */
     SKYBOX(0),
+    /** Alpha-blended overlays on top of the skybox (constellation art, ...). */
+    SKYBOX_OVERLAY(1),
     /**
      * Using default shader, no normal map.
      **/

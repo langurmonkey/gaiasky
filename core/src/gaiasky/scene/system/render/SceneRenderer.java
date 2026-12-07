@@ -297,6 +297,8 @@ public class SceneRenderer implements ISceneRenderer, IObserver {
         switch (rg) {
             case SKYBOX -> // SKYBOX - (MW panorama, CMWB)
                     system = new ModelRenderer(this, SKYBOX, alphas, renderAssets.mbSkybox);
+            case SKYBOX_OVERLAY -> // SKYBOX_OVERLAY - (Constellation art)
+                    system = new ModelRenderer(this, SKYBOX_OVERLAY, alphas, renderAssets.mbSkybox);
             case MODEL_BG -> // MODEL BACKGROUND - (MW panorama, CMWB)
                     system = new ModelRenderer(this, MODEL_BG, alphas, renderAssets.mbVertexDiffuse);
             case POINT_STAR -> {
