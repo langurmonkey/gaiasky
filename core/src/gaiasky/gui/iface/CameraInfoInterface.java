@@ -34,6 +34,7 @@ import gaiasky.util.Constants;
 import gaiasky.util.Nature;
 import gaiasky.util.Pair;
 import gaiasky.util.TextUtils;
+import gaiasky.util.color.ColorUtils;
 import gaiasky.util.coord.AbstractOrbitCoordinates;
 import gaiasky.util.coord.AstroUtils;
 import gaiasky.util.coord.Coordinates;
@@ -64,6 +65,7 @@ public class CameraInfoInterface extends TableGuiInterface implements IObserver 
     protected Skin skin;
     protected OwnLabel focusName, focusType, focusId, focusRA, focusDEC, focusMuAlpha, focusMuDelta, focusRadVel, focusAngle, focusDistCam, focusDistSol,
             focusAppMagEarth, focusAppMagCamera, focusAbsMag, focusRadiusSpt, radiusSptLabel, focusTEff, tEffLabel, focusLogG, logGLabel, focusMh, mhLabel;
+    protected OwnImage procgenImg;
     protected OwnTextIconButton goTo, landOn, landAt, refreshOrbit, proceduralPlanet, proceduralGalaxy;
     protected OwnImageButton objectVisibility, forceLabel, bookmark;
     protected OwnLabel pointerName, pointerLonLat, pointerRADEC, viewRADEC, camName, camVel, camTracking, camDistSol, lonLatLabel, RADECPointerLabel,
@@ -131,6 +133,17 @@ public class CameraInfoInterface extends TableGuiInterface implements IObserver 
         focusTEff = new OwnLabel("", skin, "hud");
         focusLogG = new OwnLabel("", skin, "hud");
         focusMh = new OwnLabel("", skin, "hud");
+
+        // Procgen image
+        procgenImg = new OwnImage(skin.getDrawable("icon-process"));
+        procgenImg.setSize(20f, 20f);
+        procgenImg.setColor(ColorUtils.gBlueC);
+        procgenImg.setTooltip(I18n.msg("gui.focusinfo.procedural"), skin);
+        procgenImg.setVisible(false);
+
+        var typeTable = new Table(skin);
+        typeTable.add(focusType).left().padRight(pad10);
+        typeTable.add(procgenImg);
 
         // Labels
         appMagEarthLabel = new OwnLabel(I18n.msg("gui.focusinfo.appmag.earth"), skin, "hud");
@@ -324,7 +337,7 @@ public class CameraInfoInterface extends TableGuiInterface implements IObserver 
         // FOCUS INFO
         focusInfo.add(focusName).width(width).left().colspan(2).padBottom(pad5).row();
         focusInfo.add(focusActionsGroup).width(width).left().colspan(2).padBottom(pad5).row();
-        focusInfo.add(focusType).left().padBottom(pad5).colspan(2).row();
+        focusInfo.add(typeTable).left().padBottom(pad5).colspan(2).row();
         focusInfo.add(new OwnLabel(I18n.msg("gui.focusinfo.id"), skin, "hud")).left();
         focusInfo.add(focusId).left().padLeft(pad15).row();
         focusInfo.add(new OwnLabel(I18n.msg("gui.focusinfo.names"), skin, "hud")).left().padBottom(pad5);
@@ -581,6 +594,8 @@ public class CameraInfoInterface extends TableGuiInterface implements IObserver 
                 } catch (Exception e) {
                     focusType.setText("");
                 }
+                // Procgen image.
+                procgenImg.setVisible(view.isProcedurallyGenerated());
 
                 // Coordinates
                 pointerLonLat.setText("-/-");

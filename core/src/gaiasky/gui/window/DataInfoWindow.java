@@ -29,6 +29,7 @@ import gaiasky.scene.api.IParticleRecord;
 import gaiasky.scene.component.ParticleSet;
 import gaiasky.scene.view.FocusView;
 import gaiasky.util.*;
+import gaiasky.util.color.ColorUtils;
 import gaiasky.util.coord.Coordinates;
 import gaiasky.util.i18n.I18n;
 import gaiasky.util.math.MathUtilsDouble;
@@ -36,10 +37,7 @@ import gaiasky.util.math.Vector2D;
 import gaiasky.util.math.Vector3D;
 import gaiasky.util.math.Vector3Q;
 import gaiasky.util.parse.Parser;
-import gaiasky.util.scene2d.Link;
-import gaiasky.util.scene2d.OwnLabel;
-import gaiasky.util.scene2d.OwnScrollPane;
-import gaiasky.util.scene2d.OwnTextTooltip;
+import gaiasky.util.scene2d.*;
 import gaiasky.util.ucd.UCD;
 import org.apache.commons.io.FilenameUtils;
 import uk.ac.starlink.table.ColumnInfo;
@@ -139,7 +137,9 @@ public class DataInfoWindow extends GenericDialog {
     private long lastTrackedRequest = -1;
 
     /** Sends a tracked HTTP request. **/
-    private void sendTrackedRequest(String url, String tag, Net.HttpResponseListener listener) {
+    private void sendTrackedRequest(String url,
+                                    String tag,
+                                    Net.HttpResponseListener listener) {
         var request = new Net.HttpRequest(HttpMethods.GET);
         request.setUrl(url);
         request.setTimeOut(REQUEST_TIMEOUT_MS);
@@ -206,7 +206,8 @@ public class DataInfoWindow extends GenericDialog {
 
     }
 
-    public DataInfoWindow(Stage stg, Skin skin) {
+    public DataInfoWindow(Stage stg,
+                          Skin skin) {
         super(I18n.msg("gui.wiki.title", "?"), skin, stg);
 
         this.reader = new JsonReader();
@@ -243,7 +244,8 @@ public class DataInfoWindow extends GenericDialog {
         linkCell.clearActor();
         fillWikipediaTable(object, new LinkListener() {
             @Override
-            public void ok(String link, String languageCode) {
+            public void ok(String link,
+                           String languageCode) {
                 if (link == null || languageCode == null) {
                     return;
                 }
@@ -316,7 +318,8 @@ public class DataInfoWindow extends GenericDialog {
 
     }
 
-    private void fillWikipediaTable(IFocus focus, LinkListener listener) {
+    private void fillWikipediaTable(IFocus focus,
+                                    LinkListener listener) {
         try {
             String url = getWikipediaBaseURL("en");
             String wikiName = focus.getName().replace(' ', '_');
@@ -385,7 +388,10 @@ public class DataInfoWindow extends GenericDialog {
         }
     }
 
-    private void urlCheckRedirectLocalization(String base, String name, String[] suffixes, LinkListener listener) {
+    private void urlCheckRedirectLocalization(String base,
+                                              String name,
+                                              String[] suffixes,
+                                              LinkListener listener) {
         AtomicInteger index = new AtomicInteger(0);
         urlCheckRedirectLocalization(base, name, suffixes, index, listener);
     }
@@ -449,7 +455,8 @@ public class DataInfoWindow extends GenericDialog {
         }
     }
 
-    private void redirectStep(String name, RedirectListener listener) {
+    private void redirectStep(String name,
+                              RedirectListener listener) {
         var url = getWikipediaRedirectURL(name);
         sendTrackedRequest(url, "redirect", new HttpResponseListener() {
             @Override
@@ -497,7 +504,9 @@ public class DataInfoWindow extends GenericDialog {
         });
     }
 
-    private void langlinksStep(String langlinksUrl, String urlEnglish, LinkListener listener) {
+    private void langlinksStep(String langlinksUrl,
+                               String urlEnglish,
+                               LinkListener listener) {
         sendTrackedRequest(langlinksUrl, "langlinks", new HttpResponseListener() {
             @Override
             public void handleHttpResponse(Net.HttpResponse httpResponse) {
@@ -562,6 +571,9 @@ public class DataInfoWindow extends GenericDialog {
         OwnLabel title = new OwnLabel(I18n.msg("gui.focusinfo.data.local"), skin, "header");
         dataTable.add(title).colspan(2).left().padBottom(pad34).row();
 
+        // Add appearance note.
+        addAppearanceNote(object);
+
         // Name(s).
         addNames(object);
 
@@ -598,6 +610,38 @@ public class DataInfoWindow extends GenericDialog {
         // Extra object attributes.
         addExtra(object);
 
+    }
+
+    /**
+     * Adds a row warning the user that the appearance of the object (surface, clouds, atmosphere) is
+     * procedurally generated, and is therefore an artistic representation, not observational data.
+     *
+     * @param object The object.
+     */
+    private void addAppearanceNote(FocusView object) {
+        var entity = object.getEntity();
+        if (entity == null) {
+            return;
+        }
+        if (object.isProcedurallyGenerated()) {
+            // Icon.
+            OwnImage img = new OwnImage(skin.getDrawable("icon-process"));
+            img.setSize(40f, 40f);
+            img.setColor(ColorUtils.aOrangeC);
+
+            // Text.
+            var txt = TextUtils.breakCharacters(I18n.msg("gui.focusinfo.procedural"), 80);
+            var note = new OwnLabel(txt, skin, "big");
+            note.setColor(ColorUtils.aOrangeC);
+
+            // Table.
+            var t = new Table(skin);
+            t.add(img).left().padRight(pad20);
+            t.add(note).left();
+
+            // Add to table.
+            dataTable.add(t).left().colspan(2).padBottom(padBottom).row();
+        }
     }
 
     private void addType(FocusView object) {
@@ -731,7 +775,8 @@ public class DataInfoWindow extends GenericDialog {
         dataTable.add(focusRadius).left().padBottom(padBottom).row();
     }
 
-    private void addExtraSet(ParticleSet set, IParticleRecord bean) {
+    private void addExtraSet(ParticleSet set,
+                             IParticleRecord bean) {
         if (!bean.hasExtra()) {
             return;
         }
@@ -793,7 +838,7 @@ public class DataInfoWindow extends GenericDialog {
 
     private OwnLabel getLabel(String text) {
         var label = new OwnLabel(text, skin, colNameStyle);
-        label.setWidth(Math.max(label.getWidth(), 350f));
+        label.setWidth(Math.max(label.getWidth(), 300f));
         return label;
     }
 
@@ -803,7 +848,9 @@ public class DataInfoWindow extends GenericDialog {
      * @param wikiName The Wikipedia name of the object.
      * @param listener The listener, for callbacks.
      */
-    private void fetchWikipediaData(String wikiName, String languageCode, WikiDataListener listener) {
+    private void fetchWikipediaData(String wikiName,
+                                    String languageCode,
+                                    WikiDataListener listener) {
         getJSONData(getWikipediaAPISummaryURL(languageCode) + encodeWikipediaTitle(wikiName), listener);
     }
 
@@ -813,7 +860,8 @@ public class DataInfoWindow extends GenericDialog {
      * @param url      The URL to use.
      * @param listener The callback listener.
      */
-    private void getJSONData(String url, WikiDataListener listener) {
+    private void getJSONData(String url,
+                             WikiDataListener listener) {
 
         if (GaiaSky.settings().program.offlineMode) {
             listener.ko(I18n.msg("gui.system.offlinemode.tooltip"));

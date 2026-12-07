@@ -331,7 +331,7 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
         var eset = getElementsSet();
         if (isSet() && set.index.containsKey(name)) {
             return set.isVisible(set.index.get(name));
-        }else if (isElementsSet() && eset.index.containsKey(name)) {
+        } else if (isElementsSet() && eset.index.containsKey(name)) {
             return true;
         } else {
             return isVisible();
@@ -454,7 +454,7 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
     public Vector3Q getAbsolutePosition(Vector3Q out) {
         if (isSet()) {
             return getSet().getAbsolutePosition(out);
-        }else if (isElementsSet()) {
+        } else if (isElementsSet()) {
             return getElementsSet().getAbsolutePosition(out);
         } else {
             return EntityUtils.getAbsolutePosition(entity, out);
@@ -573,7 +573,8 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
     }
 
     @Override
-    public Vector3Q getPredictedPosition(Vector3Q out, double deltaTime) {
+    public Vector3Q getPredictedPosition(Vector3Q out,
+                                         double deltaTime) {
         // Get a line copy of focus and update it.
         var copy = scene.getLineCopy(entity);
 
@@ -601,7 +602,7 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
         }
         if (isSet()) {
             return getSet().getDistToCamera();
-        }else if (isElementsSet()) {
+        } else if (isElementsSet()) {
             return getElementsSet().getDistToCamera();
         } else {
             return body.distToCamera;
@@ -747,7 +748,7 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
         var set = getStarSet();
         if (set != null) {
             return set.getMh();
-        }else {
+        } else {
             return extra != null ? extra.mh : Double.NaN;
         }
     }
@@ -968,7 +969,8 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
         return -1;
     }
 
-    public void setLabelDisplay(LabelDisplay state, String name) {
+    public void setLabelDisplay(LabelDisplay state,
+                                String name) {
         // If name is empty with a set, we set the value on the set itself.
         if (isSet() && name != null && !name.isBlank()) {
             getSet().setLabelDisplay(state, name);
@@ -1244,7 +1246,7 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
             getSet().markForUpdate(Mapper.render.get(entity));
         }
         if (isElementsSet()) {
-           getElementsSet().markForUpdate(Mapper.render.get(entity));
+            getElementsSet().markForUpdate(Mapper.render.get(entity));
         }
         if (Mapper.verts.has(entity)) {
             Mapper.verts.get(entity).markForUpdate(Mapper.render.get(entity));
@@ -1384,6 +1386,26 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
             }
         }
         return list;
+    }
+
+    /**
+     * Checks if the current focus view is procedurally generated.
+     *
+     * @return True if the focus view is a procedurally generated object.
+     */
+    public boolean isProcedurallyGenerated() {
+        // Planets and moons.
+        var scaffolding = Mapper.modelScaffolding.get(entity);
+        if (scaffolding != null) {
+            return scaffolding.randomize != null && !scaffolding.randomize.isEmpty();
+        }
+
+        // Galaxies.
+        var bb = Mapper.billboardSet.get(entity);
+        if (bb != null) {
+            return bb.procedural;
+        }
+        return false;
     }
 
 }
