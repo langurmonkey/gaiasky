@@ -14,11 +14,10 @@ import com.badlogic.gdx.utils.Align;
 import gaiasky.util.SesameResolver;
 import gaiasky.util.TextUtils;
 import gaiasky.util.color.ColorUtils;
+import gaiasky.util.coord.SkyCoordinateParser;
 import gaiasky.util.i18n.I18n;
 import gaiasky.util.scene2d.OwnLabel;
 import gaiasky.util.scene2d.OwnScrollPane;
-
-import java.util.Locale;
 
 /**
  * Displays the result of a Sesame name resolver query: the resolved name, the object type, the
@@ -112,9 +111,9 @@ public class SesameResultWindow extends GenericDialog {
         // Coordinates.
         if (result.raDeg() != null && result.decDeg() != null) {
             var ra = new OwnLabel(I18n.msg("gui.search.sesame.ra") + ": "
-                                          + formatRa(result.raDeg()), skin);
+                                          + SkyCoordinateParser.formatRa(result.raDeg()), skin);
             var dec = new OwnLabel(I18n.msg("gui.search.sesame.dec") + ": "
-                                           + formatDec(result.decDeg()), skin);
+                                           + SkyCoordinateParser.formatDec(result.decDeg()), skin);
             Table coords = new Table(skin);
             coords.add(ra).left().padRight(pad20);
             coords.add(dec).left();
@@ -147,27 +146,6 @@ public class SesameResultWindow extends GenericDialog {
 
             content.add(scroll).left().pad(pad10).row();
         }
-    }
-
-    /** Formats a right ascension in degrees as sexagesimal hours. **/
-    private String formatRa(double raDeg) {
-        double hours = (raDeg / 15d + 24d) % 24d;
-        int h = (int) hours;
-        double m = (hours - h) * 60d;
-        int min = (int) m;
-        double s = (m - min) * 60d;
-        return String.format(Locale.ROOT, "%02dh%02dm%05.2fs", h, min, s);
-    }
-
-    /** Formats a declination in degrees as sexagesimal degrees. **/
-    private String formatDec(double decDeg) {
-        char sign = decDeg < 0 ? '-' : '+';
-        double a = Math.abs(decDeg);
-        int d = (int) a;
-        double m = (a - d) * 60d;
-        int min = (int) m;
-        double s = (m - min) * 60d;
-        return String.format(Locale.ROOT, "%c%02d°%02d'%05.2f\"", sign, d, min, s);
     }
 
     @Override

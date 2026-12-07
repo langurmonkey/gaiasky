@@ -38,6 +38,7 @@ import gaiasky.util.Logger.Log;
 import gaiasky.util.SesameResolver;
 import gaiasky.util.TextUtils;
 import gaiasky.util.color.ColorUtils;
+import gaiasky.util.coord.SkyCoordinateParser;
 import gaiasky.util.i18n.I18n;
 import gaiasky.util.scene2d.OwnLabel;
 import gaiasky.util.scene2d.OwnTextField;
@@ -68,6 +69,8 @@ public class SearchDialog extends GenericDialog {
     private OwnLabel sesameLabel;
     /** Whether the Sesame pseudo-candidate is currently available. **/
     private boolean sesameAvailable;
+    /** Last sky coordinates the camera has been pointed at, NaN if the input is not coordinates. **/
+    private double lastPointedRa = Double.NaN, lastPointedDec = Double.NaN;
 
     public SearchDialog(Skin skin, Stage ui, Scene scene, boolean suggestions) {
         super(I18n.msg("gui.objects.search"), skin, ui);
@@ -146,6 +149,12 @@ public class SearchDialog extends GenericDialog {
                         ie.stop();
                         return true;
                     } else if (!searchInput.getText().equals(currentInputText) && !searchInput.getText().isBlank()) {
+                        // Sky coordinates take precedence over object name lookups.
+                        if (checkSkyCoordinates(searchInput.getText())) {
+                            currentInputText = searchInput.getText();
+                            removeCandidates();
+                            return true;
+                        }
                         // Process only if text changed
                         if (suggestions) {
                             currentInputText = searchInput.getText();
@@ -436,6 +445,52 @@ public class SearchDialog extends GenericDialog {
         return false;
     }
 
+    /**
+     * Checks the given text for sky coordinates. If complete coordinates are found, the camera is put
+     * in free mode and pointed at them, and the coordinates are not searched as an object name.
+     *
+     * @param text The text typed in the search field.
+     * @return True if the text has been consumed as sky coordinates, false otherwise.
+     */
+    private boolean checkSkyCoordinates(String text) {
+        var coords = SkyCoordinateParser.parse(text);
+        if (coords != null) {
+            // Only re-point when the coordinates actually change, not on every keystroke.
+            if (coords.ra() != lastPointedRa || coords.dec() != lastPointedDec) {
+                lastPointedRa = coords.ra();
+                lastPointedDec = coords.dec();
+                logger.info("Pointing to sky coordinates (ra, dec): (" + coords.ra() + ", " + coords.dec() + ")");
+                EventManager.publish(Event.CAMERA_MODE_CMD, this, CameraMode.FREE_MODE);
+                EventManager.publish(Event.FREE_MODE_COORD_CMD, this, coords.ra(), coords.dec());
+            }
+            infoIfChanged(I18n.msg("gui.search.coord.pointing",
+                                   SkyCoordinateParser.formatRa(coords.ra()),
+                                   SkyCoordinateParser.formatDec(coords.dec())));
+            return true;
+        }
+
+        if (SkyCoordinateParser.looksLikeCoordinates(text)) {
+            // Still typing coordinates: no name lookup and no point-at until they are complete.
+            lastPointedRa = lastPointedDec = Double.NaN;
+            infoIfChanged(I18n.msg("gui.search.coord.incomplete"));
+            return true;
+        }
+
+        if (!Double.isNaN(lastPointedRa)) {
+            // The input was coordinates and is not anymore.
+            lastPointedRa = lastPointedDec = Double.NaN;
+            info(null);
+        }
+        return false;
+    }
+
+    /** Shows the given info message only if it differs from the one currently shown. **/
+    private void infoIfChanged(String message) {
+        if (!message.contentEquals(infoMessage.getText())) {
+            info(message);
+        }
+    }
+
     private void info(String info) {
         if (info == null) {
             infoMessage.setText("");
@@ -457,6 +512,7 @@ public class SearchDialog extends GenericDialog {
 
     public void clearText() {
         removeCandidates();
+        lastPointedRa = lastPointedDec = Double.NaN;
         searchInput.setText("");
     }
 
