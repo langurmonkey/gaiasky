@@ -46,6 +46,9 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
     private Label pmLabel;
     private VerticalGroup pmColorModeGroup;
     private VerticalGroup pmGroup;
+    private CheckBox ctsLines, ctsBoundaries, ctsArt;
+    private Label ctsLabel;
+    private VerticalGroup ctsGroup;
     private boolean sendEvents = true;
 
     public VisibilityComponent(Skin skin, Stage stage) {
@@ -55,7 +58,10 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                 Event.PM_LEN_FACTOR_CMD,
                 Event.PM_NUM_FACTOR_CMD,
                 Event.PM_COLOR_MODE_CMD,
-                Event.PM_ARROWHEADS_CMD);
+                Event.PM_ARROWHEADS_CMD,
+                Event.CONSTELLATION_LINES_CMD,
+                Event.CONSTELLATION_BOUNDARIES_CMD,
+                Event.CONSTELLATION_ART_CMD);
     }
 
     public void setVisibilityEntitites(ComponentType[] ve, boolean[] v) {
@@ -129,7 +135,7 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         pmLabel = new OwnLabel(I18n.msg("gui.velocityvectors"), skin, "header");
 
         // ARROWHEADS
-        pmArrowheads = new OwnCheckBox(I18n.msg("gui.pm.arrowheads"), skin, space2);
+        pmArrowheads = new OwnCheckBox(I18n.msg("gui.pm.arrowheads"), skin, space4);
         pmArrowheads.setName("pm arrow caps");
         pmArrowheads.setChecked(GaiaSky.settings().scene.properMotion.arrowHeads);
         pmArrowheads.addListener(event -> {
@@ -224,6 +230,57 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         });
         velocityVectorsEnabled(GaiaSky.instance.sceneRenderer.isOn(ComponentType.VelocityVectors));
 
+        /* Constellations */
+
+        // LABEL
+        ctsLabel = new OwnLabel(I18n.msg("gui.constellations"), skin, "header");
+
+        var ctsSettings = GaiaSky.settings().scene.constellations;
+
+        // LINES
+        ctsLines = new OwnCheckBox(I18n.msg("gui.constellation.lines"), skin, space4);
+        ctsLines.setName("constellation lines");
+        ctsLines.setChecked(ctsSettings.lines);
+        ctsLines.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                if (sendEvents)
+                    EventManager.publish(Event.CONSTELLATION_LINES_CMD, ctsLines, ctsLines.isChecked());
+                return true;
+            }
+            return false;
+        });
+
+        // BOUNDARIES
+        ctsBoundaries = new OwnCheckBox(I18n.msg("gui.constellation.boundaries"), skin, space4);
+        ctsBoundaries.setName("constellation boundaries");
+        ctsBoundaries.setChecked(ctsSettings.boundaries);
+        ctsBoundaries.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                if (sendEvents)
+                    EventManager.publish(Event.CONSTELLATION_BOUNDARIES_CMD, ctsBoundaries, ctsBoundaries.isChecked());
+                return true;
+            }
+            return false;
+        });
+
+        // ART
+        ctsArt = new OwnCheckBox(I18n.msg("gui.constellation.art"), skin, space4);
+        ctsArt.setName("constellation art");
+        ctsArt.setChecked(ctsSettings.art);
+        ctsArt.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                if (sendEvents)
+                    EventManager.publish(Event.CONSTELLATION_ART_CMD, ctsArt, ctsArt.isChecked());
+                return true;
+            }
+            return false;
+        });
+
+        ctsGroup = new VerticalGroup().align(Align.left).columnAlign(Align.left);
+        ctsGroup.space(space4);
+        // The section visibility follows the constellations toggle (see notify()).
+        constellationsEnabled(GaiaSky.instance.sceneRenderer.isOn(ComponentType.Constellations));
+
         // INDIVIDUAL VISIBILITY
         OwnTextIconButton individualVisibility = new OwnTextIconButton(I18n.msg("gui.visibility.individual"), skin, "eye");
         individualVisibility.align(Align.center);
@@ -240,9 +297,23 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         Table content = new Table(skin);
         content.add(visibilityTable).center().row();
         content.add(individualVisibility).center().padTop(pad8).row();
-        content.add(pmGroup).left().padTop(pad8);
+        content.add(pmGroup).left().padTop(pad8).row();
+        content.add(ctsGroup).left().padTop(pad8);
 
         component = content;
+    }
+
+    private void constellationsEnabled(boolean state) {
+        if (state) {
+            if (!ctsGroup.hasChildren()) {
+                ctsGroup.addActor(ctsLabel);
+                ctsGroup.addActor(ctsLines);
+                ctsGroup.addActor(ctsBoundaries);
+                ctsGroup.addActor(ctsArt);
+            }
+        } else {
+            ctsGroup.clearChildren();
+        }
     }
 
     private void velocityVectorsEnabled(boolean state) {
@@ -266,6 +337,11 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         switch (event) {
             case TOGGLE_VISIBILITY_CMD -> {
                 String key = (String) data[0];
+                // Resolve aliases (e.g. the legacy 'element.boundaries' -> 'element.constellations').
+                ComponentType ct = ComponentType.getFromKey(key);
+                if (ct != null) {
+                    key = ct.key;
+                }
                 Button b = visibilityButtonMap.get(key);
                 if (b != null && source != b) {
                     b.setProgrammaticChangeEvents(false);
@@ -275,6 +351,10 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                         b.setChecked(!b.isChecked());
                     }
                     b.setProgrammaticChangeEvents(true);
+                }
+                if (ct == ComponentType.Constellations && ctsGroup != null) {
+                    boolean enabled = b != null ? b.isChecked() : Boolean.TRUE.equals(GaiaSky.settings().scene.visibility.get(ct.name()));
+                    constellationsEnabled(enabled);
                 }
             }
             case PM_LEN_FACTOR_CMD -> {
@@ -304,6 +384,27 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                 if (source != pmArrowheads) {
                     sendEvents = false;
                     pmArrowheads.setChecked((boolean) data[0]);
+                    sendEvents = true;
+                }
+            }
+            case CONSTELLATION_LINES_CMD -> {
+                if (ctsLines != null && source != ctsLines) {
+                    sendEvents = false;
+                    ctsLines.setChecked((boolean) data[0]);
+                    sendEvents = true;
+                }
+            }
+            case CONSTELLATION_BOUNDARIES_CMD -> {
+                if (ctsBoundaries != null && source != ctsBoundaries) {
+                    sendEvents = false;
+                    ctsBoundaries.setChecked((boolean) data[0]);
+                    sendEvents = true;
+                }
+            }
+            case CONSTELLATION_ART_CMD -> {
+                if (ctsArt != null && source != ctsArt) {
+                    sendEvents = false;
+                    ctsArt.setChecked((boolean) data[0]);
                     sendEvents = true;
                 }
             }

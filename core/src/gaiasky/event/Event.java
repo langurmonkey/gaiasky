@@ -843,6 +843,18 @@ public enum Event {
      **/
     PM_NUM_FACTOR_CMD,
     /**
+     * Enable or disable constellation lines. Contains a boolean with the state.
+     **/
+    CONSTELLATION_LINES_CMD,
+    /**
+     * Enable or disable constellation boundaries. Contains a boolean with the state.
+     **/
+    CONSTELLATION_BOUNDARIES_CMD,
+    /**
+     * Enable or disable constellation art. Contains a boolean with the state.
+     **/
+    CONSTELLATION_ART_CMD,
+    /**
      * Will show a popup menu for a focus candidate. Contains the candidate and
      * the screenX and screenY coordinates of the click.
      **/

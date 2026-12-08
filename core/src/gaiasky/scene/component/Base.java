@@ -273,8 +273,13 @@ public class Base implements Component, ICopy {
 
     public void setCt(String ct) {
         this.ct = new ComponentTypes();
-        if (!ct.isEmpty())
-            this.ct.set(ComponentType.valueOf(ct).ordinal());
+        if (!ct.isEmpty()) {
+            // getFromName resolves the legacy 'Boundaries' name to 'Constellations'.
+            var type = ComponentType.getFromName(ct);
+            if (type != null) {
+                this.ct.set(type.ordinal());
+            }
+        }
     }
 
     public void setComponentTypes(String[] cts) {
@@ -289,7 +294,11 @@ public class Base implements Component, ICopy {
         this.ct = new ComponentTypes();
         for (String s : cts) {
             if (!s.isEmpty()) {
-                this.ct.set(ComponentType.valueOf(s).ordinal());
+                // getFromName resolves the legacy 'Boundaries' name to 'Constellations'.
+                var type = ComponentType.getFromName(s);
+                if (type != null) {
+                    this.ct.set(type.ordinal());
+                }
             }
         }
     }

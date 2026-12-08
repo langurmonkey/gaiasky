@@ -169,7 +169,6 @@ public class IndividualVisibilityWindow extends GenericDialog implements IObserv
                 && ct != ComponentType.Equatorial
                 && ct != ComponentType.Ecliptic
                 && ct != ComponentType.Galactic
-                && ct != ComponentType.Boundaries
                 && ct != ComponentType.Systems;
     }
 

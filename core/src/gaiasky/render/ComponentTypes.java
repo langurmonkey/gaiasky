@@ -108,7 +108,6 @@ public class ComponentTypes extends Bits {
         RecursiveGrid("icon-elem-recgrid"),
 
         Constellations("icon-elem-constellations"),
-        Boundaries("icon-elem-boundaries"),
         Atmospheres("icon-elem-atmospheres"),
         Clouds("icon-elem-clouds"),
 
@@ -123,12 +122,20 @@ public class ComponentTypes extends Bits {
         // ALWAYS LAST
         Invisible(null);
 
+        /**
+         * Name of the component type that used to exist for constellation boundaries,
+         * merged into {@link #Constellations}. Kept for backwards compatibility.
+         **/
+        public static final String LEGACY_BOUNDARIES_NAME = "Boundaries";
+
         private static final Map<String, ComponentType> keysMap = new HashMap<>();
 
         static {
             for (ComponentType ct : ComponentType.values()) {
                 keysMap.put(ct.key, ct);
             }
+            // Backwards compatibility: boundaries were merged into constellations.
+            keysMap.put("element.boundaries", Constellations);
         }
 
         public final String key;
@@ -141,6 +148,29 @@ public class ComponentTypes extends Bits {
 
         public static ComponentType getFromKey(String key) {
             return keysMap.get(key);
+        }
+
+        /**
+         * Returns the component type with the given name, or null if it does not exist.
+         * The legacy name 'Boundaries' is mapped to {@link #Constellations}.
+         *
+         * @param name The name of the component type.
+         *
+         * @return The component type, or null.
+         */
+        public static ComponentType getFromName(String name) {
+            if (name == null || name.isBlank()) {
+                return null;
+            }
+            String n = name.trim();
+            if (n.equalsIgnoreCase(LEGACY_BOUNDARIES_NAME)) {
+                return Constellations;
+            }
+            try {
+                return ComponentType.valueOf(n);
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
         }
 
         public String getName() {

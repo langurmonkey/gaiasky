@@ -339,10 +339,6 @@ public class KeyBindings {
                                     () -> EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, "element.constellations"),
                                     noGameCondition));
 
-        // Toggle boundaries
-        addAction(new ProgramAction("action.toggle/element.boundaries",
-                                    () -> EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, "element.boundaries")));
-
         // Toggle equatorial
         addAction(new ProgramAction("action.toggle/element.equatorial",
                                     () -> EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, "element.equatorial")));

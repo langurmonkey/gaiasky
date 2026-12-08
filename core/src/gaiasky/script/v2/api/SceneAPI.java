@@ -370,10 +370,10 @@ public interface SceneAPI {
      *         <code>element.recursivegrid</code>
      *     </li>
      *     <li>
-     *         <code>element.constellatios</code>
+     *         <code>element.constellations</code>
      *     </li>
      *     <li>
-     *         <code>element.boundaries</code>
+     *         <code>element.boundaries</code> (deprecated alias of <code>element.constellations</code>)
      *     </li>
      *     <li>
      *         <code>element.atmospheres</code>
@@ -470,10 +470,10 @@ public interface SceneAPI {
      *         <code>element.recursivegrid</code>
      *     </li>
      *     <li>
-     *         <code>element.constellatios</code>
+     *         <code>element.constellations</code>
      *     </li>
      *     <li>
-     *         <code>element.boundaries</code>
+     *         <code>element.boundaries</code> (deprecated alias of <code>element.constellations</code>)
      *     </li>
      *     <li>
      *         <code>element.atmospheres</code>

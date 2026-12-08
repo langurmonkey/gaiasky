@@ -9,6 +9,7 @@ package gaiasky.scene.system.render.extract;
 
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
+import gaiasky.GaiaSky;
 import gaiasky.render.RenderGroup;
 import gaiasky.scene.Mapper;
 import gaiasky.scene.system.render.draw.text.LabelEntityRenderSystem;
@@ -40,6 +41,11 @@ public class BackgroundExtractor extends AbstractExtractSystem {
             } else {
                 // Regular background model (skybox)
                 var label = Mapper.label.get(entity);
+
+                // Constellation art can be disabled independently in the settings.
+                if (render.renderGroup == RenderGroup.SKYBOX_OVERLAY && !GaiaSky.settings().scene.constellations.art) {
+                    return;
+                }
 
                 addToRender(render, render.renderGroup);
                 if (label.globalEnableFlag && label.renderLabel()) {

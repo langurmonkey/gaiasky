@@ -54,8 +54,6 @@ action.toggle/element.asteroids             = SHIFT_L A
 action.toggle/element.labels                = SHIFT_L L
 # doc:Toggle visibility of constellations
 action.toggle/element.constellations        = SHIFT_L C
-# doc:Toggle visibility of boundaries
-action.toggle/element.boundaries            = SHIFT_L B
 # doc:Toggle visibility of equatorial grid
 action.toggle/element.equatorial            = SHIFT_L Q
 # doc:Toggle visibility of ecliptic grid

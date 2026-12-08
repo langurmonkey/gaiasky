@@ -72,7 +72,7 @@ public class Settings extends SettingsObject {
      * 3.5.3-1 -> 3050301
      * Leading zeroes are omitted to avoid octal literal interpretation.
      **/
-    public static final int SOURCE_VERSION = 4000001;
+    public static final int SOURCE_VERSION = 4000201;
     /**
      * Assets location for this instance of Gaia Sky.
      * macOS needs fully qualified paths when run as an app (GaiaSky.app), that's why we use the
@@ -1266,6 +1266,7 @@ public class Settings extends SettingsObject {
         public StarSettings star;
         public LabelSettings label;
         public ProperMotionSettings properMotion;
+        public ConstellationSettings constellations = new ConstellationSettings();
         public OctreeSettings octree;
         public RendererSettings renderer;
         public CrosshairSettings crosshair;
@@ -1323,6 +1324,7 @@ public class Settings extends SettingsObject {
             c.octree = this.octree.clone();
             c.crosshair = this.crosshair.clone();
             c.properMotion = this.properMotion.clone();
+            c.constellations = this.constellations.clone();
             c.label = this.label.clone();
             c.particleGroups = this.particleGroups.clone();
             c.initialization = this.initialization.clone();
@@ -1338,6 +1340,7 @@ public class Settings extends SettingsObject {
             octree.setParent(s);
             crosshair.setParent(s);
             properMotion.setParent(s);
+            constellations.setParent(s);
             label.setParent(s);
             particleGroups.setParent(s);
             initialization.setParent(s);
@@ -1353,6 +1356,7 @@ public class Settings extends SettingsObject {
             octree.setupListeners();
             crosshair.setupListeners();
             properMotion.setupListeners();
+            constellations.setupListeners();
             label.setupListeners();
             particleGroups.setupListeners();
             initialization.setupListeners();
@@ -1367,6 +1371,7 @@ public class Settings extends SettingsObject {
             octree.dispose();
             crosshair.dispose();
             properMotion.dispose();
+            constellations.dispose();
             label.dispose();
             particleGroups.dispose();
             initialization.dispose();
@@ -1377,8 +1382,11 @@ public class Settings extends SettingsObject {
             var keys = visibility.keySet();
             for (var ctName : keys) {
                 var value = visibility.get(ctName);
-                var ct = ComponentType.valueOf(ctName);
-                EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, ct.key, value);
+                // getFromName resolves the legacy 'Boundaries' name to 'Constellations'.
+                var ct = ComponentType.getFromName(ctName);
+                if (ct != null) {
+                    EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, ct.key, value);
+                }
             }
 
             camera.apply();
@@ -2015,6 +2023,64 @@ public class Settings extends SettingsObject {
                 EventManager.publish(Event.PM_LEN_FACTOR_CMD, this, length);
                 EventManager.publish(Event.PM_COLOR_MODE_CMD, this, colorMode);
                 EventManager.publish(Event.PM_ARROWHEADS_CMD, this, arrowHeads);
+            }
+        }
+
+        /**
+         * Settings of the constellation elements: lines, boundaries and art. These are sub-elements
+         * of the {@link ComponentType#Constellations} component type.
+         */
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        public static class ConstellationSettings extends SettingsObject implements IObserver {
+            /** Whether to render constellation lines and labels. **/
+            public boolean lines = true;
+            /** Whether to render constellation boundaries. **/
+            public boolean boundaries = true;
+            /** Whether to render constellation art. **/
+            public boolean art = true;
+
+            @Override
+            public void notify(Event event,
+                               Object source,
+                               Object... data) {
+                if (isEnabled() && source != this) {
+                    switch (event) {
+                        case CONSTELLATION_LINES_CMD -> lines = (boolean) data[0];
+                        case CONSTELLATION_BOUNDARIES_CMD -> boundaries = (boolean) data[0];
+                        case CONSTELLATION_ART_CMD -> art = (boolean) data[0];
+                        default -> {
+                        }
+                    }
+                }
+            }
+
+            @Override
+            public ConstellationSettings clone() {
+                return (ConstellationSettings) super.clone();
+            }
+
+            @Override
+            protected void setParentRecursive(SettingsObject s) {
+            }
+
+            @Override
+            protected void setupListeners() {
+                EventManager.instance.subscribe(this,
+                                                Event.CONSTELLATION_LINES_CMD,
+                                                Event.CONSTELLATION_BOUNDARIES_CMD,
+                                                Event.CONSTELLATION_ART_CMD);
+            }
+
+            @Override
+            public void dispose() {
+                EventManager.instance.removeAllSubscriptions(this);
+            }
+
+            @Override
+            public void apply() {
+                EventManager.publish(Event.CONSTELLATION_LINES_CMD, this, lines);
+                EventManager.publish(Event.CONSTELLATION_BOUNDARIES_CMD, this, boundaries);
+                EventManager.publish(Event.CONSTELLATION_ART_CMD, this, art);
             }
         }
 

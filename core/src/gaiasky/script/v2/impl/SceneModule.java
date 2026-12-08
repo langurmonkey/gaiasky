@@ -391,7 +391,8 @@ public class SceneModule extends APIModule implements IObserver, SceneAPI {
             return false;
         } else {
             ComponentTypes.ComponentType ct = ComponentTypes.ComponentType.getFromKey(key);
-            return GaiaSky.settings().scene.visibility.get(ct.key);
+            // The visibility map is keyed by component type name, not by key.
+            return Boolean.TRUE.equals(GaiaSky.settings().scene.visibility.get(ct.name()));
         }
     }
 

@@ -9,6 +9,7 @@ package gaiasky.scene.system.render.extract;
 
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
+import gaiasky.GaiaSky;
 import gaiasky.render.RenderGroup;
 import gaiasky.scene.Mapper;
 
@@ -22,6 +23,11 @@ public class BoundariesExtractor extends AbstractExtractSystem {
 
     @Override
     protected void processEntity(Entity entity, float deltaTime) {
+        // Constellation boundaries can be disabled independently in the settings.
+        if (!GaiaSky.settings().scene.constellations.boundaries) {
+            return;
+        }
+
         var base = Mapper.base.get(entity);
         if (mustRender(base)) {
             var render = Mapper.render.get(entity);
