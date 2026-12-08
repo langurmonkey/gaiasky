@@ -221,10 +221,10 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         // LABEL
         ctsLabel = new OwnLabel(I18n.msg("gui.constellations"), skin, "header");
 
-        // HIDDEN SUB-TYPES (boundaries and art), created above.
+        // Sub-types of constellations (boundaries), created above.
         ctsGroup = new VerticalGroup().align(Align.left).columnAlign(Align.left);
         ctsGroup.space(space4 * 2f);
-        // The section visibility follows the constellations and art toggles (see notify()).
+        // The section visibility follows the constellations toggle (see notify()).
         constellationsEnabled();
 
         // INDIVIDUAL VISIBILITY
@@ -250,21 +250,26 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
     }
 
     /**
-     * Shows or hides the constellations section. Boundaries belong to the constellations type, so they are
-     * only offered while it is on. Art is independent, so the section stays reachable as long as art is on.
+     * Shows or hides the constellations section. Boundaries belong to the constellations type, so the
+     * whole section only exists while constellations are on.
      */
     private void constellationsEnabled() {
-        boolean constellations = ctOn(ComponentType.Constellations);
-
         if (ctsGroup == null) {
             return;
         }
         ctsGroup.clearChildren();
         ctsButtons.clearChildren();
-        if (constellations && ctsBoundariesButton != null) {
-            ctsButtons.add(ctsBoundariesButton).padBottom(pad6).row();
+
+        // Boundaries are a sub-type of constellations: no section when constellations are off.
+        boolean constellations = ctOn(ComponentType.Constellations);
+        ctsGroup.setVisible(constellations);
+        if (!constellations) {
+            return;
         }
 
+        if (ctsBoundariesButton != null) {
+            ctsButtons.add(ctsBoundariesButton).padBottom(pad6).row();
+        }
         ctsGroup.addActor(ctsLabel);
         ctsGroup.addActor(ctsButtons);
     }
@@ -361,7 +366,7 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                     }
                     b.setProgrammaticChangeEvents(true);
                 }
-                if (ct == ComponentType.Constellations || ct == ComponentType.ConstellationArt) {
+                if (ct == ComponentType.Constellations) {
                     constellationsEnabled();
                 }
             }
