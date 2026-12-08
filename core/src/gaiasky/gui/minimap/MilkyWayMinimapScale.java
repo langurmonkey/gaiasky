@@ -28,6 +28,9 @@ import gaiasky.util.math.Vector2D;
 import gaiasky.util.math.Vector3D;
 
 public class MilkyWayMinimapScale extends AbstractMinimapScale {
+    /** Distance from the Sun to the galactic center, in parsecs. The projection is galactocentric. **/
+    private static final double SUN_GC_OFFSET_PC = 8000.0;
+
     private Image topProjection, sideProjection;
     private Vector2 sunPos;
 
@@ -63,7 +66,7 @@ public class MilkyWayMinimapScale extends AbstractMinimapScale {
 
         // Side
         pos2d.set(p.z, p.y).scl(from);
-        float cx = u2Px(pos2d.x - 8000.0, side2);
+        float cx = u2Px(pos2d.x - SUN_GC_OFFSET_PC, side2);
         float cy = u2Px(pos2d.y, sideshort2);
         out[0] = cx;
         out[1] = cy;
@@ -71,11 +74,23 @@ public class MilkyWayMinimapScale extends AbstractMinimapScale {
         // Top
         pos2d.set(-p.x, p.z).scl(from);
         cx = u2Px(pos2d.x, side2);
-        cy = u2Px(pos2d.y - 8000.0, side2);
+        cy = u2Px(pos2d.y - SUN_GC_OFFSET_PC, side2);
         out[2] = cx;
         out[3] = cy;
 
         return out;
+    }
+
+    @Override
+    protected void planeToRotated(double ux, double uy, boolean topView, Vector3D p) {
+        // Undo the galactocentric offset applied in position().
+        if (topView) {
+            p.x = -ux / from;
+            p.z = (uy + SUN_GC_OFFSET_PC) / from;
+        } else {
+            p.z = (ux + SUN_GC_OFFSET_PC) / from;
+            p.y = uy / from;
+        }
     }
 
     @Override

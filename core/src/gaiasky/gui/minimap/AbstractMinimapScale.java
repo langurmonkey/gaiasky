@@ -39,6 +39,8 @@ public abstract class AbstractMinimapScale implements IMinimapScale {
     protected Vector2D aux2d1, aux2d2;
 
     protected Matrix4D trans;
+    /** Scratch matrix, used to compute the inverse of {@link #trans} without touching it. **/
+    protected final Matrix4D auxMat;
 
     protected Color sunc, camc, textbc, textrc, textgc, textyc, textcc, textmc;
     protected float[] camp, camd;
@@ -54,6 +56,7 @@ public abstract class AbstractMinimapScale implements IMinimapScale {
         aux3b2 = new Vector3Q();
         aux2d1 = new Vector2D();
         aux2d2 = new Vector2D();
+        auxMat = new Matrix4D();
     }
 
     protected void initialize(OrthographicCamera ortho, SpriteBatch sb, ShapeRenderer sr, BitmapFont font, int side, int sideshort, double to, double from, double extentUp, double extentDown) {
@@ -62,14 +65,7 @@ public abstract class AbstractMinimapScale implements IMinimapScale {
         this.sb = sb;
         this.sr = sr;
         this.font = font;
-        this.side = side;
-        this.side2 = side / 2;
-        this.sideshort = sideshort;
-        this.sideshort2 = sideshort / 2;
-        this.to = to;
-        this.from = from;
-        this.extentUp = extentUp;
-        this.extentDown = extentDown;
+        initialize(to, from, extentUp, extentDown, side, sideshort);
 
         this.suns = 5f;
         this.camc = ColorUtils.gRedC;
@@ -88,6 +84,29 @@ public abstract class AbstractMinimapScale implements IMinimapScale {
 
         sb.enableBlending();
         sb.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    /**
+     * Initializes the geometry and the unit conversions of the scale. Unlike the other
+     * {@link #initialize(OrthographicCamera, SpriteBatch, ShapeRenderer, BitmapFont, int, int, double, double, double, double)},
+     * this one needs no graphics objects, so it can be used in tests.
+     *
+     * @param to         Factor to convert internal units to the units of the scale.
+     * @param from       Factor to convert the units of the scale to internal units.
+     * @param extentUp   Upper extent of the map, in units of the scale.
+     * @param extentDown Lower extent of the map, in the same units.
+     * @param side       Width of the square projection and of the side projection, in pixels.
+     * @param sideshort  Height of the side projection, in pixels.
+     */
+    protected void initialize(double to, double from, double extentUp, double extentDown, int side, int sideshort) {
+        this.side = side;
+        this.side2 = side / 2;
+        this.sideshort = sideshort;
+        this.sideshort2 = sideshort / 2;
+        this.to = to;
+        this.from = from;
+        this.extentUp = extentUp;
+        this.extentDown = extentDown;
     }
 
     public void update() {
@@ -157,7 +176,47 @@ public abstract class AbstractMinimapScale implements IMinimapScale {
      * @return Pixel coordinate
      */
     protected int u2Px(double units, float side) {
-        return (int) ((units / extentUp) * side + side);
+        return (int) MinimapProjection.unitsToPx(units, side, extentUp);
+    }
+
+    @Override
+    public Vector3D screenToWorld(double px, double py, boolean topView, Vector3D currentPos, Vector3D out) {
+        double ux = MinimapProjection.pxToUnits(px, side2, extentUp);
+        double uy = MinimapProjection.pxToUnits(py, topView ? side2 : sideshort2, extentUp);
+
+        // Clamp to the map radius, so clicks in the corners do not reach sqrt(2) times the extent.
+        double r = Math.sqrt(ux * ux + uy * uy);
+        if (r > extentUp) {
+            ux *= extentUp / r;
+            uy *= extentUp / r;
+        }
+
+        // Position in the rotated frame, with the missing coordinate from the current position.
+        Vector3D p = aux3d2.set(currentPos).mul(trans);
+        planeToRotated(ux, uy, topView, p);
+
+        // Back to world coordinates.
+        return out.set(p.x, p.y, p.z).mul(auxMat.set(trans).inv());
+    }
+
+    /**
+     * Sets the two coordinates of the given position that the projection contains, using the plane
+     * coordinates of the map (in units of the scale). Subclasses with an offset in their projection must
+     * override this method.
+     *
+     * @param ux      The x coordinate of the map, in units of the scale.
+     * @param uy      The y coordinate of the map, in units of the scale.
+     * @param topView Whether the coordinates come from the top or the side projection.
+     * @param p       The position to fill, in the rotated frame. The third coordinate is already set.
+     */
+    protected void planeToRotated(double ux, double uy, boolean topView, Vector3D p) {
+        if (topView) {
+            p.x = -ux / from;
+            p.z = uy / from;
+        } else {
+            p.z = ux / from;
+            p.y = uy / from;
+        }
     }
 
     protected void renderCameraSide() {

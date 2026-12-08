@@ -7,6 +7,7 @@
 
 package gaiasky.gui.minimap;
 
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap.Format;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -14,12 +15,17 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import gaiasky.GaiaSky;
+import gaiasky.event.Event;
+import gaiasky.event.EventManager;
 import gaiasky.gui.api.IMinimapScale;
 import gaiasky.gui.main.KeyBindings;
+import gaiasky.scene.camera.CameraManager.CameraMode;
 import gaiasky.scene.camera.ICamera;
 import gaiasky.util.i18n.I18n;
 import gaiasky.util.math.Vector3D;
@@ -32,6 +38,7 @@ public class MinimapWidget implements Disposable {
     private final TextureWidget topProjection;
     private final TextureWidget sideProjection;
     private final Vector3D aux3d;
+    private final Vector3D aux3d2;
     private final Array<IMinimapScale> scales;
     int side, side2;
     int sideShort, sideShort2;
@@ -93,9 +100,58 @@ public class MinimapWidget implements Disposable {
         current = null;
 
         String[] minimapHotkey = KeyBindings.instance.getStringKeys("action.toggle/gui.minimap.title", true);
-        topProjection.addListener(new OwnTextHotkeyTooltip(I18n.msg("gui.minimap.title") + " - " + I18n.msg("gui.minimap.top"), minimapHotkey, skin));
-        sideProjection.addListener(new OwnTextHotkeyTooltip(I18n.msg("gui.minimap.title") + " - " + I18n.msg("gui.minimap.side"), minimapHotkey, skin));
+        topProjection.addListener(new OwnTextHotkeyTooltip(I18n.msg("gui.minimap.title") + " - " + I18n.msg("gui.minimap.top") + "\n" + I18n.msg("gui.minimap.clicktotravel"), minimapHotkey, skin));
+        sideProjection.addListener(new OwnTextHotkeyTooltip(I18n.msg("gui.minimap.title") + " - " + I18n.msg("gui.minimap.side") + "\n" + I18n.msg("gui.minimap.clicktotravel"), minimapHotkey, skin));
+
+        // Click on either projection to travel to the position drawn there.
+        topProjection.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                if (event.getButton() == Input.Buttons.LEFT) {
+                    travelTo(x, y, topProjection, true);
+                }
+            }
+        });
+        sideProjection.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                if (event.getButton() == Input.Buttons.LEFT) {
+                    travelTo(x, y, sideProjection, false);
+                }
+            }
+        });
+
         aux3d = new Vector3D();
+        aux3d2 = new Vector3D();
+    }
+
+    /**
+     * Moves the camera to the position drawn at the given point of one of the projections.
+     *
+     * @param localX  The x coordinate of the click, in the local coordinates of the widget (from the bottom left).
+     * @param localY  The y coordinate of the click, in the local coordinates of the widget (from the bottom left).
+     * @param widget  The widget that received the click.
+     * @param topView Whether the widget is the top projection.
+     */
+    private void travelTo(float localX, float localY, TextureWidget widget, boolean topView) {
+        float w = widget.getWidth();
+        float h = widget.getHeight();
+        if (current == null || w <= 0 || h <= 0) {
+            return;
+        }
+
+        // Scale the local click coordinates to framebuffer pixels. The framebuffer texture is drawn
+        // bottom-up by Scene2D, so the widget's y grows along the framebuffer's own y axis (which is
+        // y-down, see the setToOrtho(true, ...) of the scales) and must not be flipped.
+        double px = localX * ((double) side / w);
+        double py = localY / h * (topView ? side : sideShort);
+
+        ICamera cam = GaiaSky.instance.cameraManager;
+        Vector3D pos = current.screenToWorld(px, py, topView, cam.getPos().tov3d(aux3d), aux3d2);
+
+        // Leave focus mode and move there.
+        EventManager.publish(Event.CAMERA_MODE_CMD, this, CameraMode.FREE_MODE);
+        EventManager.publish(Event.CAMERA_POS_CMD, this, (Object) pos.values());
     }
 
     public void update() {
