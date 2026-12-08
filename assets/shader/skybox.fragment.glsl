@@ -4,6 +4,7 @@
 uniform mat4 u_worldTrans;
 uniform samplerCube u_diffuseCubemap;
 uniform float u_opacity;
+uniform vec4 u_ambientColor;
 
 // INPUT
 in vec3 v_texCoords;
@@ -17,7 +18,7 @@ layout (location = 1) out vec4 layerBuffer;
 #endif // ssrFlag
 
 void main() {
-    fragColor = texture(u_diffuseCubemap, v_texCoords) * u_opacity;
+    fragColor = texture(u_diffuseCubemap, v_texCoords) * u_opacity * u_ambientColor;
     layerBuffer = vec4(0.0, 0.0, 0.0, 1.0);
 
     #ifdef ssrFlag

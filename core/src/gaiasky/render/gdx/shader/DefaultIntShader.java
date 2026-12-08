@@ -9,6 +9,7 @@ package gaiasky.render.gdx.shader;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.VertexAttribute;
 import com.badlogic.gdx.graphics.VertexAttributes.Usage;
@@ -203,6 +204,7 @@ public class DefaultIntShader extends BaseIntShader {
     public int u_csmPCF;
 
     // Lighting uniforms
+    protected final int u_ambientColor;
     protected final int u_ambientCubemap;
     protected final int u_dirLights0color;
     protected final int u_dirLights0direction;
@@ -357,6 +359,7 @@ public class DefaultIntShader extends BaseIntShader {
         u_tessQuality = register(Inputs.tessQuality, Setters.tessQuality);
         u_bodySize = register(Inputs.bodySize, Setters.bodySize);
         u_alphaTest = register(Inputs.alphaTest);
+        u_ambientColor = register(Inputs.ambientColor, Setters.ambientColor);
         u_ambientCubemap = lighting ? register(Inputs.ambientCube, new Setters.ACubemap(config.numDirectionalLights, config.numPointLights)) : -1;
         u_reflectionCubemap = register(Inputs.reflectionCubemap, Setters.reflectionCubemap);
         u_diffuseCubemap = register(Inputs.diffuseCubemap, Setters.diffuseCubemap);
@@ -1113,6 +1116,7 @@ public class DefaultIntShader extends BaseIntShader {
 
         public final static Uniform time = new Uniform("u_time", FloatAttribute.Time);
         public final static Uniform simuTime = new Uniform("u_simuTime", FloatAttribute.SimuTime);
+        public final static Uniform ambientColor = new Uniform("u_ambientColor");
         public final static Uniform ambientCube = new Uniform("u_ambientCubemap");
 
         public final static Uniform reflectionCubemap = new Uniform("u_reflectionCubemap");
@@ -1616,6 +1620,12 @@ public class DefaultIntShader extends BaseIntShader {
                             Attributes combinedAttributes) {
                 if (combinedAttributes.has(FloatAttribute.BodySize))
                     shader.set(inputID, ((FloatAttribute) (Objects.requireNonNull(combinedAttributes.get(FloatAttribute.BodySize)))).value);
+            }
+        };
+        public final static Setter ambientColor = new LocalSetter() {
+            public void set(BaseIntShader shader, int inputID, IntRenderable renderable, Attributes attrs) {
+                var a = (ColorAttribute) attrs.get(ColorAttribute.AmbientLight);
+                shader.set(inputID, a != null ? a.color : Color.WHITE);
             }
         };
         public final static Setter reflectionCubemap = new LocalSetter() {
