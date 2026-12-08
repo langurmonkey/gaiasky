@@ -373,7 +373,10 @@ public interface SceneAPI {
      *         <code>element.constellations</code>
      *     </li>
      *     <li>
-     *         <code>element.boundaries</code> (deprecated alias of <code>element.constellations</code>)
+     *         <code>element.constellationboundaries</code> (alias: <code>element.boundaries</code>)
+     *     </li>
+     *     <li>
+     *         <code>element.constellationart</code>
      *     </li>
      *     <li>
      *         <code>element.atmospheres</code>
@@ -473,7 +476,10 @@ public interface SceneAPI {
      *         <code>element.constellations</code>
      *     </li>
      *     <li>
-     *         <code>element.boundaries</code> (deprecated alias of <code>element.constellations</code>)
+     *         <code>element.constellationboundaries</code> (alias: <code>element.boundaries</code>)
+     *     </li>
+     *     <li>
+     *         <code>element.constellationart</code>
      *     </li>
      *     <li>
      *         <code>element.atmospheres</code>

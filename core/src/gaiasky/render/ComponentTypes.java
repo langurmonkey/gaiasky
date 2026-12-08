@@ -108,6 +108,9 @@ public class ComponentTypes extends Bits {
         RecursiveGrid("icon-elem-recgrid"),
 
         Constellations("icon-elem-constellations"),
+        ConstellationArt("icon-elem-art"),
+        // Hidden type: no button in the visibility pane, toggled from their parent's section.
+        ConstellationBoundaries("icon-elem-boundaries", true),
         Atmospheres("icon-elem-atmospheres"),
         Clouds("icon-elem-clouds"),
 
@@ -124,7 +127,7 @@ public class ComponentTypes extends Bits {
 
         /**
          * Name of the component type that used to exist for constellation boundaries,
-         * merged into {@link #Constellations}. Kept for backwards compatibility.
+         * now {@link #ConstellationBoundaries}. Kept for backwards compatibility.
          **/
         public static final String LEGACY_BOUNDARIES_NAME = "Boundaries";
 
@@ -134,16 +137,26 @@ public class ComponentTypes extends Bits {
             for (ComponentType ct : ComponentType.values()) {
                 keysMap.put(ct.key, ct);
             }
-            // Backwards compatibility: boundaries were merged into constellations.
-            keysMap.put("element.boundaries", Constellations);
+            // Backwards compatibility: the boundaries key now maps to the boundaries sub-type.
+            keysMap.put("element.boundaries", ConstellationBoundaries);
         }
 
         public final String key;
         public final String style;
+        /**
+         * Whether this type is hidden, i.e. it does not get a button in the visibility pane and is
+         * toggled from the section of its parent type instead.
+         **/
+        public final boolean hidden;
 
         ComponentType(String icon) {
+            this(icon, false);
+        }
+
+        ComponentType(String icon, boolean hidden) {
             this.key = "element." + name().toLowerCase(Locale.ROOT);
             this.style = icon;
+            this.hidden = hidden;
         }
 
         public static ComponentType getFromKey(String key) {
@@ -152,7 +165,7 @@ public class ComponentTypes extends Bits {
 
         /**
          * Returns the component type with the given name, or null if it does not exist.
-         * The legacy name 'Boundaries' is mapped to {@link #Constellations}.
+         * The legacy name 'Boundaries' is mapped to {@link #ConstellationBoundaries}.
          *
          * @param name The name of the component type.
          *
@@ -164,7 +177,7 @@ public class ComponentTypes extends Bits {
             }
             String n = name.trim();
             if (n.equalsIgnoreCase(LEGACY_BOUNDARIES_NAME)) {
-                return Constellations;
+                return ConstellationBoundaries;
             }
             try {
                 return ComponentType.valueOf(n);

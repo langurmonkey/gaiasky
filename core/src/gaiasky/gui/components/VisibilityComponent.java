@@ -46,9 +46,11 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
     private Label pmLabel;
     private VerticalGroup pmColorModeGroup;
     private VerticalGroup pmGroup;
-    private CheckBox ctsLines, ctsBoundaries, ctsArt;
     private Label ctsLabel;
+    private Table ctsButtons;
+    private Button ctsBoundariesButton;
     private VerticalGroup ctsGroup;
+    private float componentWidth;
     private boolean sendEvents = true;
 
     public VisibilityComponent(Skin skin, Stage stage) {
@@ -58,10 +60,7 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                 Event.PM_LEN_FACTOR_CMD,
                 Event.PM_NUM_FACTOR_CMD,
                 Event.PM_COLOR_MODE_CMD,
-                Event.PM_ARROWHEADS_CMD,
-                Event.CONSTELLATION_LINES_CMD,
-                Event.CONSTELLATION_BOUNDARIES_CMD,
-                Event.CONSTELLATION_ART_CMD);
+                Event.PM_ARROWHEADS_CMD);
     }
 
     public void setVisibilityEntitites(ComponentType[] ve, boolean[] v) {
@@ -71,6 +70,7 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
 
     @Override
     public void initialize(float componentWidth) {
+        this.componentWidth = componentWidth;
         float space4 = 6.4f;
         float space2 = 3.2f;
         float buttonPadHor = 6f;
@@ -82,49 +82,35 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         visibilityTable.setName("visibility table");
         visibilityTable.top().center();
         visibilityButtonMap = new HashMap<>();
+        // Buttons of the hidden component types, which go in the section of their parent type.
+        ctsButtons = new Table(skin);
+        ctsButtons.left();
         if (visibilityEntities != null) {
+            int placed = 0;
             for (int i = 0; i < visibilityEntities.length; i++) {
                 ComponentType ct = visibilityEntities[i];
-                String name = ct.getName();
-                if (name != null) {
-                    Button button;
-                    if (ct.style != null) {
-                        Image icon = new Image(skin.getDrawable(ct.style));
-                        button = new OwnTextIconButton("", Align.center, icon, skin, "toggle");
-                        button.setSize(60f, 60f);
-                    } else {
-                        continue;
+                if (ct.style == null) {
+                    continue;
+                }
+
+                Button button = createVisibilityButton(ct, visible[i], ct.hidden);
+
+                if (ct.hidden) {
+                    // Hidden types have no button in the grid, they go in the parent's section.
+                    if (ct == ComponentType.ConstellationBoundaries) {
+                        ctsBoundariesButton = button;
                     }
-                    // Name is the key
-                    button.setName(ct.key);
+                    continue;
+                }
 
-                    // Tooltip (with or without hotkey)
-                    addButtonTooltip(button, ct);
+                Cell<Button> c = visibilityTable.add(button).padBottom(buttonPadVert + (row % 3 == 0 ? pad12 : 0));
+                placed++;
 
-                    // In VR, protect 'Others' component type by disabling it. Otherwise, VR controllers, which are of type 'Others',
-                    // may disappear.
-                    button.setDisabled(ct.key.equals("element.others") && GaiaSky.instance.isVR());
-
-                    visibilityButtonMap.put(name, button);
-                    if (!ct.key.equals(name))
-                        visibilityButtonMap.put(ct.key, button);
-
-                    button.setChecked(visible[i]);
-                    button.addListener(event -> {
-                        if (event instanceof ChangeEvent) {
-                            EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, button, ct.key, button.isChecked());
-                            return true;
-                        }
-                        return false;
-                    });
-                    Cell<Button> c = visibilityTable.add(button).padBottom(buttonPadVert + (row % 3 == 0 ? pad12 : 0));
-
-                    if ((i + 1) % visTableCols == 0) {
-                        visibilityTable.row();
-                        row++;
-                    } else {
-                        c.padRight(buttonPadHor);
-                    }
+                if (placed % visTableCols == 0) {
+                    visibilityTable.row();
+                    row++;
+                } else {
+                    c.padRight(buttonPadHor);
                 }
             }
         }
@@ -235,51 +221,11 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         // LABEL
         ctsLabel = new OwnLabel(I18n.msg("gui.constellations"), skin, "header");
 
-        var ctsSettings = GaiaSky.settings().scene.constellations;
-
-        // LINES
-        ctsLines = new OwnCheckBox(I18n.msg("gui.constellation.lines"), skin, space4);
-        ctsLines.setName("constellation lines");
-        ctsLines.setChecked(ctsSettings.lines);
-        ctsLines.addListener(event -> {
-            if (event instanceof ChangeEvent) {
-                if (sendEvents)
-                    EventManager.publish(Event.CONSTELLATION_LINES_CMD, ctsLines, ctsLines.isChecked());
-                return true;
-            }
-            return false;
-        });
-
-        // BOUNDARIES
-        ctsBoundaries = new OwnCheckBox(I18n.msg("gui.constellation.boundaries"), skin, space4);
-        ctsBoundaries.setName("constellation boundaries");
-        ctsBoundaries.setChecked(ctsSettings.boundaries);
-        ctsBoundaries.addListener(event -> {
-            if (event instanceof ChangeEvent) {
-                if (sendEvents)
-                    EventManager.publish(Event.CONSTELLATION_BOUNDARIES_CMD, ctsBoundaries, ctsBoundaries.isChecked());
-                return true;
-            }
-            return false;
-        });
-
-        // ART
-        ctsArt = new OwnCheckBox(I18n.msg("gui.constellation.art"), skin, space4);
-        ctsArt.setName("constellation art");
-        ctsArt.setChecked(ctsSettings.art);
-        ctsArt.addListener(event -> {
-            if (event instanceof ChangeEvent) {
-                if (sendEvents)
-                    EventManager.publish(Event.CONSTELLATION_ART_CMD, ctsArt, ctsArt.isChecked());
-                return true;
-            }
-            return false;
-        });
-
+        // HIDDEN SUB-TYPES (boundaries and art), created above.
         ctsGroup = new VerticalGroup().align(Align.left).columnAlign(Align.left);
-        ctsGroup.space(space4);
-        // The section visibility follows the constellations toggle (see notify()).
-        constellationsEnabled(GaiaSky.instance.sceneRenderer.isOn(ComponentType.Constellations));
+        ctsGroup.space(space4 * 2f);
+        // The section visibility follows the constellations and art toggles (see notify()).
+        constellationsEnabled();
 
         // INDIVIDUAL VISIBILITY
         OwnTextIconButton individualVisibility = new OwnTextIconButton(I18n.msg("gui.visibility.individual"), skin, "eye");
@@ -303,17 +249,80 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
         component = content;
     }
 
-    private void constellationsEnabled(boolean state) {
-        if (state) {
-            if (!ctsGroup.hasChildren()) {
-                ctsGroup.addActor(ctsLabel);
-                ctsGroup.addActor(ctsLines);
-                ctsGroup.addActor(ctsBoundaries);
-                ctsGroup.addActor(ctsArt);
-            }
-        } else {
-            ctsGroup.clearChildren();
+    /**
+     * Shows or hides the constellations section. Boundaries belong to the constellations type, so they are
+     * only offered while it is on. Art is independent, so the section stays reachable as long as art is on.
+     */
+    private void constellationsEnabled() {
+        boolean constellations = ctOn(ComponentType.Constellations);
+
+        if (ctsGroup == null) {
+            return;
         }
+        ctsGroup.clearChildren();
+        ctsButtons.clearChildren();
+        if (constellations && ctsBoundariesButton != null) {
+            ctsButtons.add(ctsBoundariesButton).padBottom(pad6).row();
+        }
+
+        ctsGroup.addActor(ctsLabel);
+        ctsGroup.addActor(ctsButtons);
+    }
+
+    /**
+     * Returns whether the given component type is currently on, taking an in-progress fade into account.
+     *
+     * @param ct The component type.
+     *
+     * @return Whether it is on.
+     */
+    private boolean ctOn(ComponentType ct) {
+        var b = visibilityButtonMap.get(ct.key);
+        return b != null ? b.isChecked() : GaiaSky.instance.sceneRenderer.isOn(ct);
+    }
+
+    /**
+     * Creates the visibility toggle button of the given component type and registers it in the button map.
+     *
+     * @param ct      The component type.
+     * @param checked The initial state.
+     * @param hidden  Whether this is a hidden component type.
+     *
+     * @return The button.
+     */
+    private Button createVisibilityButton(ComponentType ct, boolean checked, boolean hidden) {
+        String text = hidden ? TextUtils.capitalise(ct.getName()) : "";
+        Image icon = new Image(skin.getDrawable(ct.style));
+        Button button = new OwnTextIconButton(text, Align.center, icon, skin, "toggle");
+        if (hidden) {
+            button.setSize(componentWidth, 45f);
+        } else {
+            button.setSize(60f, 60f);
+        }
+        // Name is the key
+        button.setName(ct.key);
+
+        // Tooltip (with or without hotkey)
+        addButtonTooltip(button, ct);
+
+        // In VR, protect 'Others' component type by disabling it. Otherwise, VR controllers, which are of type 'Others',
+        // may disappear.
+        button.setDisabled(ct.key.equals("element.others") && GaiaSky.instance.isVR());
+
+        var name = ct.getName();
+        visibilityButtonMap.put(name, button);
+        if (!ct.key.equals(name))
+            visibilityButtonMap.put(ct.key, button);
+
+        button.setChecked(checked);
+        button.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, button, ct.key, button.isChecked());
+                return true;
+            }
+            return false;
+        });
+        return button;
     }
 
     private void velocityVectorsEnabled(boolean state) {
@@ -352,9 +361,8 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                     }
                     b.setProgrammaticChangeEvents(true);
                 }
-                if (ct == ComponentType.Constellations && ctsGroup != null) {
-                    boolean enabled = b != null ? b.isChecked() : Boolean.TRUE.equals(GaiaSky.settings().scene.visibility.get(ct.name()));
-                    constellationsEnabled(enabled);
+                if (ct == ComponentType.Constellations || ct == ComponentType.ConstellationArt) {
+                    constellationsEnabled();
                 }
             }
             case PM_LEN_FACTOR_CMD -> {
@@ -384,27 +392,6 @@ public class VisibilityComponent extends GuiComponent implements IObserver {
                 if (source != pmArrowheads) {
                     sendEvents = false;
                     pmArrowheads.setChecked((boolean) data[0]);
-                    sendEvents = true;
-                }
-            }
-            case CONSTELLATION_LINES_CMD -> {
-                if (ctsLines != null && source != ctsLines) {
-                    sendEvents = false;
-                    ctsLines.setChecked((boolean) data[0]);
-                    sendEvents = true;
-                }
-            }
-            case CONSTELLATION_BOUNDARIES_CMD -> {
-                if (ctsBoundaries != null && source != ctsBoundaries) {
-                    sendEvents = false;
-                    ctsBoundaries.setChecked((boolean) data[0]);
-                    sendEvents = true;
-                }
-            }
-            case CONSTELLATION_ART_CMD -> {
-                if (ctsArt != null && source != ctsArt) {
-                    sendEvents = false;
-                    ctsArt.setChecked((boolean) data[0]);
                     sendEvents = true;
                 }
             }

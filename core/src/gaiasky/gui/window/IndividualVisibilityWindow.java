@@ -160,7 +160,8 @@ public class IndividualVisibilityWindow extends GenericDialog implements IObserv
      * @return Whether it should be listed or not.
      */
     private boolean componentFilter(ComponentType ct) {
-        return ct != ComponentType.Atmospheres
+        return !ct.hidden
+                && ct != ComponentType.Atmospheres
                 && ct != ComponentType.Clouds
                 && ct != ComponentType.Effects
                 && ct != ComponentType.VelocityVectors

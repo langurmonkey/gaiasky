@@ -296,14 +296,6 @@ scene:
     lazyTexture: true
     # Lazy initialization of meshes.
     lazyMesh: true
-  # Constellation settings.
-  constellations:
-    # Render constellation lines and labels.
-    lines: true
-    # Render constellation boundaries.
-    boundaries: true
-    # Render constellation art.
-    art: true
   # Visibility of components.
   visibility:
     Stars: true
@@ -328,6 +320,9 @@ scene:
     CosmicLocations: true
     Countries: false
     Constellations: false
+    ConstellationArt: false
+    # Constellation boundaries is a sub-type of constellations.
+    ConstellationBoundaries: false
     Ruler: true
     Effects: false
     Atmospheres: true

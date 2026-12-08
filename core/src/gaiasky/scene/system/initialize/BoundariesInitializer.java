@@ -9,6 +9,7 @@ package gaiasky.scene.system.initialize;
 
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
+import gaiasky.render.ComponentTypes.ComponentType;
 import gaiasky.scene.Mapper;
 import gaiasky.scene.system.render.draw.line.LineEntityRenderSystem;
 
@@ -26,6 +27,11 @@ public class BoundariesInitializer extends AbstractInitSystem {
         // Lines.
         line.lineWidth = 1.5f;
         line.renderConsumer = LineEntityRenderSystem::renderConstellationBoundaries;
+
+        // Boundaries are a sub-type of constellations: they only render when both are enabled.
+        var ct = Mapper.base.get(entity).ct;
+        ct.set(ComponentType.Constellations.ordinal());
+        ct.set(ComponentType.ConstellationBoundaries.ordinal());
     }
 
     @Override
