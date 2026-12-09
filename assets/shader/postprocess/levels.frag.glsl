@@ -19,26 +19,29 @@ uniform float u_exposure = 2.5;
 #endif//toneMappingExposure
 
 #ifdef toneMappingAuto
-uniform float u_avgLuma, u_maxLuma;
+// Gain that maps the mean luminance of the scene onto the key, and the luminance of its brightest
+// part. Both are measured on a previous frame, adapted over time and clamped on the CPU.
+uniform float u_exposure, u_whiteLuma;
 
 #include <shader/lib/luma.glsl>
-#include <shader/lib/math.glsl>
 
-// Reinhard tone mapping using average and maximum luminosity of previous frame
-vec3 reinhardToneMapping(vec3 pixelColor, float scale){
-    float white = u_maxLuma * u_maxLuma;
-    float L = (scale / u_avgLuma) * luma(pixelColor);
-    float Ld = (L * (1.0 + L / white)) / (1.0 + L);
-
-    return pixelColor * lint(Ld / L, 0.0, 4.0, 0.2, 2.0);
-}
-
-// Automatic exposure compensation
+/*
+ * Automatic exposure and roll-off.
+ *
+ * The gain is applied linearly, so the mean of the scene lands on the key whatever the scene is. The
+ * roll-off then only has to keep what is above the white point from clipping: the extended Reinhard
+ * curve of the luminance, which is the identity below the white point and maps the white point itself
+ * to one. Dividing by the (guarded) luminance keeps the hue and gives, at every level, a gain in
+ * (0,1], so no value can grow and nothing can become NaN or negative.
+ */
 vec3 autoExposureToneMapping(vec3 pixelColor){
-    float exposure = clamp(0.4 / u_avgLuma, 0.1, 1000.0);
-    return vec3(1.0 - exp2(-pixelColor * exposure));
+    const float eps = 1e-5;
+    vec3 c = max(pixelColor, 0.0) * u_exposure;
+    float l = max(luma(c), eps);
+    float white = max(u_whiteLuma * u_exposure, 1.0);
+    float gain = (1.0 + l / (white * white)) / (1.0 + l);
+    return clamp(c * gain, 0.0, 1.0);
 }
-
 #endif//toneMappingAuto
 
 #ifdef toneMappingACES
@@ -119,8 +122,7 @@ void main() {
 
     // HDR tone mapping
     #ifdef toneMappingAuto
-    pixelColor = reinhardToneMapping(pixelColor, 0.01);
-    //pixelColor = autoExposureToneMapping(pixelColor);
+    pixelColor = autoExposureToneMapping(pixelColor);
     #endif//toneMappingAuto
 
     #ifdef toneMappingExposure
@@ -141,7 +143,8 @@ void main() {
 
     // Gamma correction.
     if (u_gamma != 1.0) {
-        pixelColor = pow(pixelColor, vec3(1.0 / u_gamma));
+        // Brightness and contrast can take the color below zero, and a negative base is a NaN here.
+        pixelColor = pow(max(pixelColor, 0.0), vec3(1.0 / u_gamma));
     }
 
     // Final color

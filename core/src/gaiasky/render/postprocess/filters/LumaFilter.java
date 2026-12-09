@@ -45,7 +45,7 @@ public class LumaFilter extends Filter<LumaFilter> {
 
     public void setImageSize(float w, float h) {
         imageSize.set(w, h);
-        setParam(Param.ImageSize, texelSize);
+        setParam(Param.ImageSize, imageSize);
     }
 
     public void setTexelSize(float u, float v) {
@@ -62,7 +62,7 @@ public class LumaFilter extends Filter<LumaFilter> {
     public void rebind() {
         setParams(Param.Texture0, u_texture0);
         setParams(Param.TexelSize, texelSize);
-        setParams(Param.ImageSize, texelSize);
+        setParams(Param.ImageSize, imageSize);
         setParams(Param.LodLevel, lodLevel);
         endParams();
     }

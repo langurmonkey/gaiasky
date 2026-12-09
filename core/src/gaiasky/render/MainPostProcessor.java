@@ -152,6 +152,10 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
                                         Event.GAMMA_CMD,
                                         Event.TONEMAPPING_TYPE_CMD,
                                         Event.EXPOSURE_CMD,
+                                        Event.AUTOEXPOSURE_KEY_CMD,
+                                        Event.AUTOEXPOSURE_STOPS_CMD,
+                                        Event.AUTOEXPOSURE_ADAPT_UP_CMD,
+                                        Event.AUTOEXPOSURE_ADAPT_DOWN_CMD,
                                         Event.STEREO_PROFILE_CMD,
                                         Event.STEREOSCOPIC_CMD,
                                         Event.FOV_CMD,
@@ -512,6 +516,7 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
         levels.setGamma(GaiaSky.settings().postprocess.levels.gamma);
 
         switch (GaiaSky.settings().postprocess.toneMapping.type) {
+            // The tunables of the automatic exposure are read by the effect itself, from the settings.
             case AUTO -> levels.enableToneMappingAuto();
             case EXPOSURE -> {
                 levels.enableToneMappingExposure();
@@ -1150,6 +1155,24 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
                         Levels levels = (Levels) ppb.get(Levels.class);
                         if (levels != null)
                             levels.setExposure(exposure);
+                    }
+                }
+            }
+            case AUTOEXPOSURE_KEY_CMD, AUTOEXPOSURE_STOPS_CMD, AUTOEXPOSURE_ADAPT_UP_CMD, AUTOEXPOSURE_ADAPT_DOWN_CMD -> {
+                for (int i = 0; i < RenderType.values().length; i++) {
+                    if (pps[i] != null) {
+                        Levels levels = (Levels) pps[i].get(Levels.class);
+                        if (levels != null) {
+                            // The payload is the value of the setting that changed, so the effect does
+                            // not have to wait for the settings object to catch up with the event.
+                            float value = (Float) data[0];
+                            switch (event) {
+                                case AUTOEXPOSURE_KEY_CMD -> levels.setAutoExposureKey(value);
+                                case AUTOEXPOSURE_STOPS_CMD -> levels.setAutoExposureStops(value);
+                                case AUTOEXPOSURE_ADAPT_UP_CMD -> levels.setAutoExposureAdaptUp(value);
+                                default -> levels.setAutoExposureAdaptDown(value);
+                            }
+                        }
                     }
                 }
             }

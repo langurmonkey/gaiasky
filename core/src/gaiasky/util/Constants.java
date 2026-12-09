@@ -172,6 +172,15 @@ public class Constants {
     public static final float MAX_GAMMA = 3.0f;
     public static final float MIN_EXPOSURE = 0.0f;
     public static final float MAX_EXPOSURE = 10.0f;
+    /** Automatic exposure: luminance the mean of the scene is mapped to. **/
+    public static final float MIN_AUTO_EXPOSURE_KEY = 0.01f;
+    public static final float MAX_AUTO_EXPOSURE_KEY = 1.0f;
+    /** Automatic exposure: range of the gain either way, in stops. **/
+    public static final float MIN_AUTO_EXPOSURE_STOPS = 1.0f;
+    public static final float MAX_AUTO_EXPOSURE_STOPS = 10.0f;
+    /** Automatic exposure: time constant of the adaptation, in seconds. **/
+    public static final float MIN_AUTO_EXPOSURE_ADAPT = 0.05f;
+    public static final float MAX_AUTO_EXPOSURE_ADAPT = 4.0f;
     public static final float MIN_BLOOM = 0.0f;
     public static final float MAX_BLOOM = 2.0f;
     public static final float MIN_LABEL_SIZE = 0.7f;

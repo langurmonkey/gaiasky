@@ -12,11 +12,13 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.GLFrameBuffer;
 import gaiasky.GaiaSky;
+import gaiasky.render.postprocess.ExposureMeter;
 import gaiasky.render.postprocess.PostProcessorEffect;
 import gaiasky.render.postprocess.filters.LevelsFilter;
 import gaiasky.render.postprocess.filters.LumaFilter;
 import gaiasky.render.util.GaiaSkyFrameBuffer;
-import net.jafama.FastMath;
+import gaiasky.util.Logger;
+import gaiasky.util.Logger.Log;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL30;
 
@@ -24,17 +26,26 @@ import java.nio.FloatBuffer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class Levels extends PostProcessorEffect {
+    private static final Log logger = Logger.getLogger(Levels.class);
+    /** Side of the buffer the luma pass renders to, in samples. **/
     private static final int LUMA_SIZE = 200;
+    /** Number of channels of a sample in the luma buffer. **/
+    private static final int LUMA_CHANNELS = 3;
+    /** Number of frames between two measurements of the luma. **/
+    private static final int LUMA_INTERVAL_FRAMES = 4;
+
     private final LumaFilter lumaFilter;
     private final FrameBuffer lumaBuffer;
     /**
      * Is the max/avg process running?
      **/
     private final AtomicBoolean processRunning;
-    FloatBuffer pixels = BufferUtils.createFloatBuffer(LUMA_SIZE * LUMA_SIZE * 3);
+    private final FloatBuffer pixels = BufferUtils.createFloatBuffer(LUMA_SIZE * LUMA_SIZE * LUMA_CHANNELS);
     private final LevelsFilter levels;
-    private float lumaMax = 0.9f, lumaAvg = 0.09f;
-    private float currLumaMax = -1f, currLumaAvg = -1f;
+    /** Measures the scene and works out the exposure. **/
+    private final ExposureMeter meter;
+    /** Time elapsed since the last measurement, in seconds. **/
+    private double lumaDt = 0;
     private long lastFrame;
 
     /**
@@ -44,19 +55,18 @@ public final class Levels extends PostProcessorEffect {
         levels = new LevelsFilter();
         lumaFilter = new LumaFilter();
 
-        processRunning = new AtomicBoolean(false);
-        lastFrame = -10;
+        // The tunables of the automatic exposure live in the settings and only there.
+        var toneMapping = GaiaSky.settings().postprocess.toneMapping;
+        meter = new ExposureMeter(toneMapping.autoKey, toneMapping.autoStops, toneMapping.autoAdaptUp, toneMapping.autoAdaptDown);
 
-        // Compute number of lod levels based on LUMA_SIZE
-        int size = LUMA_SIZE;
-        while (size > 1) {
-            size = (int) FastMath.floor(size / 2f);
-        }
+        processRunning = new AtomicBoolean(false);
+        lastFrame = -LUMA_INTERVAL_FRAMES;
 
         GLFrameBuffer.FrameBufferBuilder builder = new GLFrameBuffer.FrameBufferBuilder(LUMA_SIZE, LUMA_SIZE);
-        builder.addColorTextureAttachment(GaiaSky.settings().graphics.useSRGB ? GL30.GL_SRGB8_ALPHA8 : GL30.GL_RGB16F, GL30.GL_RGB, GL30.GL_FLOAT);
+        // The buffer holds a measurement, not a color, so it must stay linear even when the chain is sRGB.
+        builder.addColorTextureAttachment(GL30.GL_RGB16F, GL30.GL_RGB, GL30.GL_FLOAT);
         lumaBuffer = new GaiaSkyFrameBuffer(builder, 0);
-        lumaBuffer.getColorBufferTexture().setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        lumaBuffer.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
 
         lumaFilter.setImageSize(LUMA_SIZE, LUMA_SIZE);
         lumaFilter.setTexelSize(1f / LUMA_SIZE, 1f / LUMA_SIZE);
@@ -70,6 +80,31 @@ public final class Levels extends PostProcessorEffect {
 
     public FrameBuffer getLumaBuffer() {
         return lumaBuffer;
+    }
+
+    /** The meter, for display and debugging. **/
+    public ExposureMeter getExposureMeter() {
+        return meter;
+    }
+
+    /** Luminance the mean of the scene is mapped to by the automatic exposure. **/
+    public void setAutoExposureKey(float key) {
+        meter.setKey(key);
+    }
+
+    /** Range of the automatic exposure either way, in stops. **/
+    public void setAutoExposureStops(float stops) {
+        meter.setStops(stops);
+    }
+
+    /** Time constant of the automatic exposure when the scene gets brighter, in seconds. **/
+    public void setAutoExposureAdaptUp(float tauUp) {
+        meter.setTauUp(tauUp);
+    }
+
+    /** Time constant of the automatic exposure when the scene gets darker, in seconds. **/
+    public void setAutoExposureAdaptDown(float tauDown) {
+        meter.setTauDown(tauDown);
     }
 
     /**
@@ -160,139 +195,58 @@ public final class Levels extends PostProcessorEffect {
         restoreViewport(dest);
 
         if (levels.isToneMappingAuto()) {
-            // Compute luminance texture and use it to work out max and avg luminance
+            // Measurements are taken every few frames, so the time that has to be fed to the adaptation
+            // is the time elapsed since the previous one, not the time of a single frame.
+            lumaDt += Gdx.graphics.getDeltaTime();
+            // Compute luminance texture and use it to work out the exposure
             computeLumaValuesCPU(src);
         }
         // Actual levels
         levels.setInput(src).setOutput(dest).render();
-
-    }
-
-    private void lowPassFilter(float baseLuma, float topLuma) {
-        // Slowly move towards target luma values
-        if (currLumaAvg < 0) {
-            currLumaAvg = lumaAvg;
-            currLumaMax = lumaMax;
-        } else {
-            float dt = Gdx.graphics.getDeltaTime();
-            // Low pass filter
-            float smoothingAvg = .2f;
-            float smoothingMax = .2f;
-            currLumaAvg += dt * (lumaAvg - currLumaAvg) / smoothingAvg;
-            currLumaMax += dt * (lumaMax - currLumaMax) / smoothingMax;
-        }
-        // Run in main thread
-        GaiaSky.postRunnable(() -> {
-            if (levels != null) {
-                levels.setAvgMaxLuma(Math.max(currLumaAvg, baseLuma), FastMath.min(currLumaMax, topLuma));
-            }
-            processRunning.set(false);
-        });
     }
 
     private void computeLumaValuesCPU(FrameBuffer src) {
         // Launch process every 4th frame
-        if (!processRunning.get() && GaiaSky.instance.frames - lastFrame >= 4) {
-            processRunning.set(true);
+        if (processRunning.get() || GaiaSky.instance.frames - lastFrame < LUMA_INTERVAL_FRAMES) {
+            return;
+        }
+        processRunning.set(true);
+        lastFrame = GaiaSky.instance.frames;
+        final float dt = (float) lumaDt;
+        lumaDt = 0;
+
+        try {
             // Render as is
             lumaFilter.enableProgramLuma();
             lumaFilter.setInput(src).setOutput(lumaBuffer).render();
             lumaBuffer.getColorBufferTexture().bind();
-
-            // Get texture as is and compute avg/max in CPU - use with reinhardToneMapping()
-            //GL30.glGenerateMipmap(lumaBuffer.getColorBufferTexture().glTarget);
-            //GL30.glGetTexImage(lumaBuffer.getColorBufferTexture().glTarget, FastMath.min(3, lumaLodLevels - 1), GL30.GL_RGB, GL30.GL_FLOAT, pixels);
+            // Get the luma values and compute the statistics in the CPU
+            pixels.clear();
             GL30.glGetTexImage(lumaBuffer.getColorBufferTexture().glTarget, 0, GL30.GL_RGB, GL30.GL_FLOAT, pixels);
+        } catch (Exception e) {
+            logger.error(e, "Error reading back the luma buffer");
+            processRunning.set(false);
+            return;
+        }
 
-            // Launch asynchronously.
-            GaiaSky.instance.getExecutorService().execute(() -> {
-                computeMaxAvg(pixels);
-                if (!Double.isNaN(lumaAvg) && !Double.isNaN(lumaMax)) {
-                    lowPassFilter(0.0f, 2.0f);
+        // Launch asynchronously.
+        GaiaSky.instance.getExecutorService().execute(() -> {
+            try {
+                if (meter.measure(pixels, LUMA_CHANNELS) && meter.update(dt)) {
+                    // The flag is cleared before posting, so a lost post delays the exposure by one
+                    // measurement instead of freezing the effect for good.
+                    processRunning.set(false);
+                    final float exposure = meter.exposure();
+                    final float whiteLuma = meter.whiteLuma();
+                    GaiaSky.postRunnable(() -> levels.setAutoExposure(exposure, whiteLuma));
                 } else {
                     processRunning.set(false);
                 }
-            });
-
-            // Generate mip-map to get average - use with autoExposureToneMapping()
-            //GL30.glGenerateMipmap(lumaBuffer.getColorBufferTexture().glTarget);
-            //GL30.glGetTexImage(lumaBuffer.getColorBufferTexture().glTarget, lumaLodLevels - 1, GL30.GL_RGB, GL30.GL_FLOAT, pixels);
-            //lumaAvg = pixels.get(0);
-            //// Ugly hack, but works
-            //lumaMax = GaiaSky.instance.getICamera().getPos().lend() * Constants.U_TO_PC > 10000 ? lumaAvg * 5000f : lumaAvg * 30f;
-            //if (!Double.isNaN(lumaAvg) && !Double.isNaN(lumaMax)) {
-            //    lowPassFilter(0.08f, 1.0f);
-            //}
-            lastFrame = GaiaSky.instance.frames;
-        }
-    }
-
-    private void computeMaxAvg(FloatBuffer buff) {
-        buff.rewind();
-        double avg = 0;
-        double max = -Double.MAX_VALUE;
-        int i = 1;
-        while (buff.hasRemaining()) {
-            double v = buff.get();
-
-            // Skip g, b
-            buff.get();
-            buff.get();
-
-            if (!Double.isNaN(v)) {
-                avg = avg + (v - avg) / (i + 1);
-                max = FastMath.max(v, max);
-                i++;
+            } catch (Exception e) {
+                logger.error(e, "Error computing the exposure");
+                processRunning.set(false);
             }
-        }
-
-        // Weigh the maximum with how far from it the mean value is.
-        double frac = FastMath.min(1.0, 8.0 * (1.0 - ((max - avg) / max)));
-
-        lumaMax = (float) (max * frac);
-        lumaAvg = (float) avg;
-        buff.clear();
-    }
-
-    private void computeLumaValuesMipMap(FrameBuffer src) {
-        // Average using mipmap
-        lumaFilter.enableProgramAvg();
-        lumaAvg = renderLumaMipMap(src);
-
-        // Max using mipmap
-        lumaFilter.enableProgramMax();
-        lumaMax = renderLumaMipMap(src);
-
-        lowPassFilter(0.08f, 1.0f);
-    }
-
-    private float renderLumaMipMap(FrameBuffer src) {
-        int mipLevel = 1;
-        float lodLevel = 0;
-        int size = (int) FastMath.floor(LUMA_SIZE / 2f);
-        while (size >= 1f) {
-            lumaFilter.setImageSize(size, size);
-            lumaFilter.setTexelSize(1f / size, 1f / size);
-            lumaFilter.setLodLevel(lodLevel);
-
-            // Draw to lumaBuffer, copy texture to mipmap level later
-            lumaFilter.setInput(src).setOutput(lumaBuffer).render();
-
-            // Copy framebuffer to specified mipmap level in texture
-            GL30.glCopyTexImage2D(GL30.GL_TEXTURE_2D, mipLevel, GL30.GL_RGBA, 0, 0, size, size, 0);
-
-            mipLevel++;
-            lodLevel++;
-            size = (int) FastMath.floor(size / 2f);
-        }
-
-        // For HDR, we need the max and average luminance. At this point, a 1x1 rendering was made to the frame buffer.
-        lumaBuffer.begin();
-        GL30.glReadPixels(0, 0, 1, 1, GL30.GL_RGBA, GL30.GL_FLOAT, pixels);
-        lumaBuffer.end();
-
-        pixels.rewind();
-        return pixels.get();
+        });
     }
 
 }

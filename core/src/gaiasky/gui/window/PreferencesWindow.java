@@ -168,7 +168,8 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
     // Backup values.
     private ToneMapping toneMappingBak;
     private float brightnessBak, contrastBak, hueBak, saturationBak, gammaBak, exposureBak, bloomBak, unsharpMaskBak, aberrationBak,
-            lensFlareBak, filmGrainBak, stereoKBak, stereoIpdBak, stereoSdBak, plApertureBak, plAngleBak;
+            lensFlareBak, filmGrainBak, stereoKBak, stereoIpdBak, stereoSdBak, plApertureBak, plAngleBak,
+            autoKeyBak, autoStopsBak, autoAdaptUpBak, autoAdaptDownBak;
     private boolean lightGlowBak, lightShaftsBak, debugInfoBak, frameCoordinatesBak;
     private float[] accentColorBak;
     private int aaQuality, AAQualityBak;
@@ -995,6 +996,61 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
             exposure.setValue(settings.postprocess.toneMapping.exposure);
             exposure.setDisabled(settings.postprocess.toneMapping.type != ToneMapping.EXPOSURE);
             exposure.connect(Event.EXPOSURE_CMD);
+            imageLevels.add(exposureLabel).left().padRight(pad34).padBottom(pad10);
+            imageLevels.add(exposure).left().padRight(pad18).padBottom(pad10).row();
+
+            /* Automatic exposure: they are applied live as they are moved, so that the effect can be
+             * tuned against the running scene instead of against a guessed constant. */
+            boolean autoTM = settings.postprocess.toneMapping.type == ToneMapping.AUTO;
+
+            OwnLabel autoKeyLabel = new OwnLabel(I18n.msg("gui.tonemapping.autokey"), skin, "default");
+            var autoKey = new OwnSliderPlus("", Constants.MIN_AUTO_EXPOSURE_KEY, Constants.MAX_AUTO_EXPOSURE_KEY, Constants.SLIDER_STEP_TINY, skin);
+            autoKey.setTooltip(I18n.msg("gui.tonemapping.autokey"));
+            autoKey.setName("autoKey");
+            autoKey.setWidth(sliderWidth);
+            autoKey.setValue(settings.postprocess.toneMapping.autoKey);
+            autoKey.setDisabled(!autoTM);
+            autoKey.connect(Event.AUTOEXPOSURE_KEY_CMD);
+
+            OwnLabel autoStopsLabel = new OwnLabel(I18n.msg("gui.tonemapping.autostops"), skin, "default");
+            autoStopsLabel.setDisabled(!autoTM);
+            var autoStops = new OwnSliderPlus("", Constants.MIN_AUTO_EXPOSURE_STOPS, Constants.MAX_AUTO_EXPOSURE_STOPS, Constants.SLIDER_STEP_SMALL, skin);
+            autoStops.setTooltip(I18n.msg("gui.tonemapping.autostops"));
+            autoStops.setName("autoStops");
+            autoStops.setWidth(sliderWidth);
+            autoStops.setValue(settings.postprocess.toneMapping.autoStops);
+            autoStops.setDisabled(!autoTM);
+            autoStops.connect(Event.AUTOEXPOSURE_STOPS_CMD);
+
+            OwnLabel autoAdaptUpLabel = new OwnLabel(I18n.msg("gui.tonemapping.autoup"), skin, "default");
+            autoAdaptUpLabel.setDisabled(!autoTM);
+            var autoAdaptUp = new OwnSliderPlus("", Constants.MIN_AUTO_EXPOSURE_ADAPT, Constants.MAX_AUTO_EXPOSURE_ADAPT, 0.05f, skin);
+            autoAdaptUp.setTooltip(I18n.msg("gui.tonemapping.autoup"));
+            autoAdaptUp.setName("autoAdaptUp");
+            autoAdaptUp.setWidth(sliderWidth);
+            autoAdaptUp.setValue(settings.postprocess.toneMapping.autoAdaptUp);
+            autoAdaptUp.setDisabled(!autoTM);
+            autoAdaptUp.connect(Event.AUTOEXPOSURE_ADAPT_UP_CMD);
+
+            OwnLabel autoAdaptDownLabel = new OwnLabel(I18n.msg("gui.tonemapping.autodown"), skin, "default");
+            autoAdaptDownLabel.setDisabled(!autoTM);
+            var autoAdaptDown = new OwnSliderPlus("", Constants.MIN_AUTO_EXPOSURE_ADAPT, Constants.MAX_AUTO_EXPOSURE_ADAPT, 0.05f, skin);
+            autoAdaptDown.setTooltip(I18n.msg("gui.tonemapping.autodown"));
+            autoAdaptDown.setName("autoAdaptDown");
+            autoAdaptDown.setWidth(sliderWidth);
+            autoAdaptDown.setValue(settings.postprocess.toneMapping.autoAdaptDown);
+            autoAdaptDown.setDisabled(!autoTM);
+            autoAdaptDown.connect(Event.AUTOEXPOSURE_ADAPT_DOWN_CMD);
+
+            imageLevels.add(autoKeyLabel).left().padRight(pad34).padBottom(pad10);
+            imageLevels.add(autoKey).left().padRight(pad18).padBottom(pad10).row();
+            imageLevels.add(autoStopsLabel).left().padRight(pad34).padBottom(pad10);
+            imageLevels.add(autoStops).left().padRight(pad18).padBottom(pad10).row();
+            imageLevels.add(autoAdaptUpLabel).left().padRight(pad34).padBottom(pad10);
+            imageLevels.add(autoAdaptUp).left().padRight(pad18).padBottom(pad10).row();
+            imageLevels.add(autoAdaptDownLabel).left().padRight(pad34).padBottom(pad10);
+            imageLevels.add(autoAdaptDown).left().padRight(pad18).padBottom(pad10).row();
+
             toneMappingSelect.addListener((event) -> {
                 if (event instanceof ChangeEvent) {
                     ToneMapping newTM = ToneMapping.values()[toneMappingSelect.getSelectedIndex()];
@@ -1002,16 +1058,23 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
                     boolean disabled = newTM != ToneMapping.EXPOSURE;
                     exposureLabel.setDisabled(disabled);
                     exposure.setDisabled(disabled);
+                    boolean autoDisabled = newTM != ToneMapping.AUTO;
+                    autoKeyLabel.setDisabled(autoDisabled);
+                    autoKey.setDisabled(autoDisabled);
+                    autoStopsLabel.setDisabled(autoDisabled);
+                    autoStops.setDisabled(autoDisabled);
+                    autoAdaptUpLabel.setDisabled(autoDisabled);
+                    autoAdaptUp.setDisabled(autoDisabled);
+                    autoAdaptDownLabel.setDisabled(autoDisabled);
+                    autoAdaptDown.setDisabled(autoDisabled);
                     return true;
                 }
                 return false;
             });
 
-            imageLevels.add(exposureLabel).left().padRight(pad34).padBottom(pad10);
-            imageLevels.add(exposure).left().padRight(pad18).padBottom(pad10).row();
-
             // LABELS
-            labels.addAll(brightnessLabel, contrastLabel, hueLabel, saturationLabel, gammaLabel);
+            labels.addAll(brightnessLabel, contrastLabel, hueLabel, saturationLabel, gammaLabel,
+                          autoKeyLabel, autoStopsLabel, autoAdaptUpLabel, autoAdaptDownLabel);
 
             // Add to content
             addContentGroup(contentGraphicsTable, titleDisplay, imageLevels);
@@ -3149,6 +3212,10 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         gammaBak = settings.postprocess.levels.gamma;
         toneMappingBak = settings.postprocess.toneMapping.type;
         exposureBak = settings.postprocess.toneMapping.exposure;
+        autoKeyBak = settings.postprocess.toneMapping.autoKey;
+        autoStopsBak = settings.postprocess.toneMapping.autoStops;
+        autoAdaptUpBak = settings.postprocess.toneMapping.autoAdaptUp;
+        autoAdaptDownBak = settings.postprocess.toneMapping.autoAdaptDown;
         debugInfoBak = settings.program.debugInfo;
         reprojectionBak = settings.postprocess.reprojection.mode;
         upscaleFilterBak = settings.postprocess.upscaleFilter;
@@ -3698,6 +3765,10 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         EventManager.publish(Event.CHROMATIC_ABERRATION_CMD, this, aberrationBak);
         EventManager.publish(Event.FILM_GRAIN_CMD, this, filmGrainBak);
         EventManager.publish(Event.EXPOSURE_CMD, this, exposureBak);
+        EventManager.publish(Event.AUTOEXPOSURE_KEY_CMD, this, autoKeyBak);
+        EventManager.publish(Event.AUTOEXPOSURE_STOPS_CMD, this, autoStopsBak);
+        EventManager.publish(Event.AUTOEXPOSURE_ADAPT_UP_CMD, this, autoAdaptUpBak);
+        EventManager.publish(Event.AUTOEXPOSURE_ADAPT_DOWN_CMD, this, autoAdaptDownBak);
         EventManager.publish(Event.TONEMAPPING_TYPE_CMD, this, toneMappingBak);
         EventManager.publish(Event.SHOW_DEBUG_CMD, this, debugInfoBak);
         EventManager.publish(Event.REPROJECTION_CMD, this, reprojectionBak != ReprojectionMode.DISABLED, reprojectionBak);

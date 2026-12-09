@@ -1504,6 +1504,16 @@ public enum Event {
      */
     TONEMAPPING_TYPE_CMD,
 
+    /**
+     * Exposure tuning events: the luminance the mean of the scene is mapped to, the range of the
+     * exposure in stops either way, and the time constants of the adaptation to a brighter and to a
+     * darker scene, in seconds. Each carries a float.
+     */
+    AUTOEXPOSURE_KEY_CMD,
+    AUTOEXPOSURE_STOPS_CMD,
+    AUTOEXPOSURE_ADAPT_UP_CMD,
+    AUTOEXPOSURE_ADAPT_DOWN_CMD,
+
     // INPUT LISTENER EVENTS
     TOUCH_DOWN,
     TOUCH_DRAGGED,

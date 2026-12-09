@@ -23,7 +23,8 @@ public final class LevelsFilter extends Filter<LevelsFilter> {
     private float hue = 1.0f;
     private float gamma = 1.0f;
     private float exposure = 1.0f;
-    private float avgLuma, maxLuma;
+    /** Luminance of the whitest part of the scene, for the automatic exposure. **/
+    private float whiteLuma = 1.0f;
 
     public LevelsFilter() {
         super(ShaderLoader.fromFile("screenspace", "levels"));
@@ -96,11 +97,18 @@ public final class LevelsFilter extends Filter<LevelsFilter> {
         setParam(Param.Exposure, this.exposure);
     }
 
-    public void setAvgMaxLuma(float avgLuma, float maxLuma) {
-        this.avgLuma = avgLuma;
-        this.maxLuma = maxLuma;
-        setParam(Param.AvgLuma, this.avgLuma);
-        setParam(Param.MaxLuma, this.maxLuma);
+    /**
+     * Sets the values of the automatic exposure.
+     *
+     * @param exposure  Gain that maps the mean luminance of the scene onto the key.
+     * @param whiteLuma Luminance of the whitest part of the scene, in scene units.
+     */
+    public void setAutoExposure(float exposure,
+                                float whiteLuma) {
+        this.exposure = exposure;
+        this.whiteLuma = whiteLuma;
+        setParam(Param.Exposure, this.exposure);
+        setParam(Param.WhiteLuma, this.whiteLuma);
     }
 
     public void enableToneMappingExposure() {
@@ -150,8 +158,8 @@ public final class LevelsFilter extends Filter<LevelsFilter> {
             setParams(Param.Exposure, exposure);
         }
         if (programToneMappingAuto != null && program == programToneMappingAuto) {
-            setParams(Param.AvgLuma, this.avgLuma);
-            setParams(Param.MaxLuma, this.maxLuma);
+            setParams(Param.Exposure, exposure);
+            setParams(Param.WhiteLuma, whiteLuma);
         }
         endParams();
     }
@@ -169,8 +177,7 @@ public final class LevelsFilter extends Filter<LevelsFilter> {
         Saturation("u_saturation", 0),
         Hue("u_hue", 0),
         Exposure("u_exposure", 0),
-        AvgLuma("u_avgLuma", 0),
-        MaxLuma("u_maxLuma", 0),
+        WhiteLuma("u_whiteLuma", 0),
         Gamma("u_gamma", 0);
         // @formatter:on
 

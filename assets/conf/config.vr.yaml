@@ -669,6 +669,14 @@ postprocess:
     type: NONE
     # When type=exposure, set the exposure here, in [0,n]
     exposure: 0.0
+    # When type=auto, the average lightness the scene is exposed to (default=0.0.09)
+    autoKey: 0.09
+    # When type=auto, how far the exposure may go either way, in stops (default=2)
+    autoStops: 2.0
+    # When type=auto, time it takes to adapt when the scene gets brighter, in seconds (default=0.3)
+    autoAdaptUp: 0.3
+    # When type=auto, time it takes to adapt when the scene gets darker, in seconds (default=1.2)
+    autoAdaptDown: 1.2
   # Upscale filter to use when the back-buffer size is smaller than the screen: [NEAREST|LINEAR|XBRZ]
   upscaleFilter: LINEAR
   # Warping mesh in PFM (portable float map) format, where each coordinate contains the mapping value in UV.

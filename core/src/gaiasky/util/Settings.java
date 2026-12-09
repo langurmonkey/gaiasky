@@ -4157,6 +4157,18 @@ public class Settings extends SettingsObject {
                     }
                     case EXPOSURE_CMD -> toneMapping.exposure = MathUtilsDouble.clamp((float) data[0], Constants.MIN_EXPOSURE,
                                                                                       Constants.MAX_EXPOSURE);
+                    case AUTOEXPOSURE_KEY_CMD -> toneMapping.autoKey = MathUtils.clamp((float) data[0],
+                                                                                       Constants.MIN_AUTO_EXPOSURE_KEY,
+                                                                                       Constants.MAX_AUTO_EXPOSURE_KEY);
+                    case AUTOEXPOSURE_STOPS_CMD -> toneMapping.autoStops = MathUtils.clamp((float) data[0],
+                                                                                           Constants.MIN_AUTO_EXPOSURE_STOPS,
+                                                                                           Constants.MAX_AUTO_EXPOSURE_STOPS);
+                    case AUTOEXPOSURE_ADAPT_UP_CMD -> toneMapping.autoAdaptUp = MathUtils.clamp((float) data[0],
+                                                                                                Constants.MIN_AUTO_EXPOSURE_ADAPT,
+                                                                                                Constants.MAX_AUTO_EXPOSURE_ADAPT);
+                    case AUTOEXPOSURE_ADAPT_DOWN_CMD -> toneMapping.autoAdaptDown = MathUtils.clamp((float) data[0],
+                                                                                                    Constants.MIN_AUTO_EXPOSURE_ADAPT,
+                                                                                                    Constants.MAX_AUTO_EXPOSURE_ADAPT);
                     case UPSCALE_FILTER_CMD -> upscaleFilter = (UpscaleFilter) data[0];
                     default -> {
                     }
@@ -4214,6 +4226,8 @@ public class Settings extends SettingsObject {
                                             Event.TONEMAPPING_TYPE_CMD,
                                             Event.EXPOSURE_CMD, Event.UPSCALE_FILTER_CMD, Event.CHROMATIC_ABERRATION_CMD,
                                             Event.FILM_GRAIN_CMD,
+                                            Event.AUTOEXPOSURE_KEY_CMD, Event.AUTOEXPOSURE_STOPS_CMD,
+                                            Event.AUTOEXPOSURE_ADAPT_UP_CMD, Event.AUTOEXPOSURE_ADAPT_DOWN_CMD,
                                             Event.ANTIALIASING_CMD, Event.AA_QUALITY_CMD);
 
             antialiasing.setupListeners();
@@ -4273,6 +4287,10 @@ public class Settings extends SettingsObject {
                 EventManager.publish(Event.GAMMA_CMD, this, levels.gamma);
                 EventManager.publish(Event.TONEMAPPING_TYPE_CMD, this, toneMapping.type);
                 EventManager.publish(Event.EXPOSURE_CMD, this, toneMapping.exposure);
+                EventManager.publish(Event.AUTOEXPOSURE_KEY_CMD, this, toneMapping.autoKey);
+                EventManager.publish(Event.AUTOEXPOSURE_STOPS_CMD, this, toneMapping.autoStops);
+                EventManager.publish(Event.AUTOEXPOSURE_ADAPT_UP_CMD, this, toneMapping.autoAdaptUp);
+                EventManager.publish(Event.AUTOEXPOSURE_ADAPT_DOWN_CMD, this, toneMapping.autoAdaptDown);
                 EventManager.publish(Event.UPSCALE_FILTER_CMD, this, upscaleFilter);
 
                 antialiasing.apply();
@@ -4635,6 +4653,14 @@ public class Settings extends SettingsObject {
         public static class ToneMappingSettings extends SettingsObject {
             public ToneMapping type;
             public float exposure;
+            /** Automatic exposure: luminance the mean of the scene is mapped to. **/
+            public float autoKey = 0.15f;
+            /** Automatic exposure: range of the gain either way, in stops. **/
+            public float autoStops = 5.0f;
+            /** Automatic exposure: time constant of the adaptation to a brighter scene, in seconds. **/
+            public float autoAdaptUp = 0.3f;
+            /** Automatic exposure: time constant of the adaptation to a darker scene, in seconds. **/
+            public float autoAdaptDown = 1.2f;
 
             public void setType(String typeString) {
                 type = ToneMapping.valueOf(typeString.toUpperCase(Locale.ROOT));
