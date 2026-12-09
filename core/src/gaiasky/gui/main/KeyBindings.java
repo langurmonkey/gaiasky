@@ -338,6 +338,10 @@ public class KeyBindings {
         addAction(new ProgramAction("action.toggle/element.constellations",
                                     () -> EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, "element.constellations"),
                                     noGameCondition));
+        // Toggle art
+        addAction(new ProgramAction("action.toggle/element.constellationart",
+                                    () -> EventManager.publish(Event.TOGGLE_VISIBILITY_CMD, this, "element.constellationart"),
+                                    noGameCondition));
 
         // Toggle equatorial
         addAction(new ProgramAction("action.toggle/element.equatorial",
