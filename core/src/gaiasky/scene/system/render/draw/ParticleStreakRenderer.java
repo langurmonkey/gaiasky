@@ -50,18 +50,25 @@ import java.util.Random;
  * {@code mod(seed * size - pos, size)}, so changing {@code size} moves every particle by an amount
  * that depends on its own seed and not on the motion of the camera: the field shimmers sideways and
  * the streaks, which only know about the velocity, keep pointing where they always did. The cell can
- * therefore only be changed for a layer that is already invisible. That is what the layers are for:
+ * therefore only be changed for a layer that has already faded out. That is what the layers are for:
  * {@link #N_LAYERS} independent fields, each with its own cell size, which fade in and out of range
- * as the zoom changes and are re-sized only while their weight is zero. At any moment at least one of
- * them is at full weight, so the effect never blinks and never jumps.
+ * as the zoom changes. A spent layer is re-sized only once it is invisible (so the jump cannot be
+ * seen) and only while another one is at full weight (so the effect never blinks), the one that comes
+ * back does so through a fade (so the swap is a dissolve rather than a new batch of particles), and
+ * the sizes are staggered (so no two layers reach their limits at the same moment).
  */
 public class ParticleStreakRenderer extends ImmediateModeRenderSystem {
 
     /**
-     * Independent fields, each with its own cell size. Two are enough: one is always in range, the
-     * other is either fading in or invisible and free to be re-sized.
+     * Independent fields, each with its own cell size. Two are enough: one is always in range while
+     * the other is either fading in or out, and a spent one is only re-sized once it is invisible.
      */
     private static final int N_LAYERS = 2;
+    /**
+     * Ratio between the cells that consecutive layers are re-sized to, which keeps them from
+     * reaching their range limits at the same moment.
+     */
+    private static final double LAYER_SIZE_STAGGER = 1.5;
     /**
      * Particles per layer, per quality step from LOW to ULTRA.
      */
@@ -79,11 +86,24 @@ public class ParticleStreakRenderer extends ImmediateModeRenderSystem {
     private static final double MAX_CELL = 1.0e15;
 
     /**
-     * Ratio between a layer's cell and the cell the current speed asks for at which the layer is at
-     * full weight, and at which it is invisible and may be re-sized.
+     * Weight the covering layer must have before a spent one is allowed to be re-sized. The re-size is
+     * invisible, since it happens to a layer that is not on screen, but the layer that takes over does
+     * take part of the alpha budget, and until it has faded in that budget needs something to cover it.
      */
-    private static final double WEIGHT_FULL_RATIO = 1.7;
-    private static final double WEIGHT_ZERO_RATIO = 2.9;
+    private static final double LAYER_COVER_WEIGHT = 0.5;
+    /**
+     * Time a layer takes to fade all the way in or out, in seconds. The layer that takes over comes
+     * in over this time instead of at once, so the swap is a dissolve and not a new field of
+     * particles, and the layer that leaves is gone before it is re-sized.
+     */
+    private static final double LAYER_FADE_TIME = 0.08;
+    /**
+     * How fast the cell the effect asks for is allowed to move, in logarithms per second. The layers
+     * can follow the log of their range, about 2.1, over a fade time, so anything under that is safe:
+     * this is what turns a jump in the speed scaling, which happens when the focus changes or when the
+     * camera is teleported, into a change the layers can dissolve through.
+     */
+    private static final double LAYER_MAX_LOG_RATE = 8.0;
 
     /**
      * Alpha of a particle by its distance from the camera, as a fraction of the half-cell. The inner
@@ -119,12 +139,8 @@ public class ParticleStreakRenderer extends ImmediateModeRenderSystem {
     private final Matrix4 viewRot = new Matrix4();
     private final Matrix4 projViewRel = new Matrix4();
 
-    /** Cell size of each layer, in internal units. **/
-    private final double[] layerSize = new double[N_LAYERS];
-    /** Whether each layer has been given a size yet. **/
-    private final boolean[] layerReady = new boolean[N_LAYERS];
-    /** Weight of each layer this frame, in [0,1]. **/
-    private final float[] layerWeight = new float[N_LAYERS];
+    /** The layers: their cell sizes and their share of the effect. **/
+    private final StreakLayers layers = new StreakLayers(N_LAYERS, LAYER_SIZE_STAGGER, LAYER_FADE_TIME, LAYER_MAX_LOG_RATE, LAYER_COVER_WEIGHT);
 
     /**
      * Particles per layer, and vertices per layer. Both are computed in {@link #initVertices()}, not
@@ -239,11 +255,11 @@ public class ParticleStreakRenderer extends ImmediateModeRenderSystem {
         double scale = Math.max(camera.getCurrent().speedScaling(), speed);
         double target = MathUtilsDouble.clamp(CELL_SCALE_UNITS * scale, MIN_CELL, MAX_CELL);
 
-        updateLayers(target);
+        layers.update(target, dt);
 
         float weightSum = 0f;
-        for (int k = 0; k < N_LAYERS; k++) {
-            weightSum += layerWeight[k];
+        for (int k = 0; k < layers.count(); k++) {
+            weightSum += layers.weight(k);
         }
         if (weightSum <= 1e-5f) {
             return;
@@ -284,30 +300,34 @@ public class ParticleStreakRenderer extends ImmediateModeRenderSystem {
         // Relativistic aberration and gravitational waves, if they are on.
         addEffectsUniforms(shaderProgram, camera);
 
-        for (int k = 0; k < N_LAYERS; k++) {
-            float weight = layerWeight[k];
+        // How fast the view moves, in screen heights per second at the reference depth of the effect.
+        // This is the only speed that is meaningful across the whole range of scales of the scene. It
+        // is computed from the cell the speed asks for, not from the one the layers are using, so that
+        // the brightness of the effect always follows the actual motion: the layers lag behind a jump
+        // in the speed on purpose, and the effect must not dim or brighten while they catch up.
+        double dRef = 0.5 * target;
+        double heightAtRef = 2.0 * dRef * Math.tan(0.5f * fovY);
+        float rate = (float) (speed / Math.max(heightAtRef, 1e-12));
+        float full = MathUtils.clamp((rate - RATE_IN) / (RATE_FULL - RATE_IN), 0f, 1f);
+        float strength = full * full * (3f - 2f * full);
+        // Length of a streak at the reference depth, in pixels, growing with the speed of the view.
+        float lenPx = MathUtils.lerp(LEN_MIN_FRAC, LEN_MAX_FRAC, strength) * h;
+
+        for (int k = 0; k < layers.count(); k++) {
+            float weight = layers.weight(k);
             if (weight <= 1e-3f || speed <= 0.0) {
                 continue;
             }
-            double size = layerSize[k];
-            double dRef = 0.5 * size;
-
-            // How fast the view moves, in screen heights per second at the reference depth. This is
-            // the only speed that is meaningful across the whole range of scales of the scene.
-            double heightAtRef = 2.0 * dRef * Math.tan(0.5f * fovY);
-            float rate = (float) (speed / Math.max(heightAtRef, 1e-12));
-            float full = MathUtils.clamp((rate - RATE_IN) / (RATE_FULL - RATE_IN), 0f, 1f);
-            float strength = full * full * (3f - 2f * full);
+            double size = layers.size(k);
 
             float uAlpha = alpha * 0.7f * strength * weight / weightSum;
             if (uAlpha < 0.002f) {
                 continue;
             }
 
-            // Length of a streak at the reference depth, in pixels, growing with the speed of the view.
-            float lenPx = MathUtils.lerp(LEN_MIN_FRAC, LEN_MAX_FRAC, strength) * h;
-            // Travel time that projects to that length at the reference depth.
-            float tau = (float) (lenPx * dRef / (fPx * speed));
+            // Travel time that projects to that length at the reference depth of this layer, which is
+            // half its own cell, since that is where its particles are.
+            float tau = (float) (lenPx * 0.5 * size / (fPx * speed));
 
             shaderProgram.setUniformf("u_wrap", (float) wrap(-posX, size), (float) wrap(-posY, size),
                                       (float) wrap(-posZ, size));
@@ -325,47 +345,6 @@ public class ParticleStreakRenderer extends ImmediateModeRenderSystem {
         }
 
         shaderProgram.end();
-    }
-
-    /**
-     * Gives each layer its weight for this frame, and re-sizes the ones that fall out of range.
-     * <p>
-     * A layer is at full weight while its cell is close to the one the current speed asks for, fades
-     * to nothing at a fixed ratio away from it, and is only allowed to change size once its weight is
-     * zero: a visible layer that changed size would drag all of its particles sideways.
-     */
-    private void updateLayers(double target) {
-        for (int k = 0; k < N_LAYERS; k++) {
-            if (!layerReady[k]) {
-                // Spread the initial sizes so that they do not all fall out of range together.
-                layerSize[k] = target * (1.0 + 0.5 * k);
-                layerReady[k] = true;
-            }
-        }
-
-        for (int k = 0; k < N_LAYERS; k++) {
-            layerWeight[k] = weight(layerSize[k] / target);
-            if (layerWeight[k] <= 0f) {
-                // Invisible: free to be re-sized, and the jump it makes cannot be seen.
-                layerSize[k] = target;
-                layerWeight[k] = 1f;
-            }
-        }
-    }
-
-    /**
-     * Weight of a layer whose cell differs from the target by {@code ratio}, from 1 while the two are
-     * close to 0 at {@link #WEIGHT_ZERO_RATIO} either way.
-     */
-    private static float weight(double ratio) {
-        double t;
-        if (ratio >= 1.0) {
-            t = (WEIGHT_ZERO_RATIO - ratio) / (WEIGHT_ZERO_RATIO - WEIGHT_FULL_RATIO);
-        } else {
-            t = (ratio - 1.0 / WEIGHT_ZERO_RATIO) / (1.0 / WEIGHT_FULL_RATIO - 1.0 / WEIGHT_ZERO_RATIO);
-        }
-        t = MathUtilsDouble.clamp(t, 0.0, 1.0);
-        return (float) (t * t * (3f - 2f * t));
     }
 
     private static double wrap(double value,
