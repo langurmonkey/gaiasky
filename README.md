@@ -4,7 +4,6 @@
 [![GitStats summary](https://gitstats.gaiasky.space/badges/flat/summary.svg)](https://gitstats.gaiasky.space/)
 [![GitStats activity](https://gitstats.gaiasky.space/badges/flat/activity.svg)](https://gitstats.gaiasky.space/)
 [![GitStats health](https://gitstats.gaiasky.space/badges/flat/health.svg)](https://gitstats.gaiasky.space/)
-<a href="https://opensource.org/licenses/MPL-2.0"><img src="https://img.shields.io/badge/license-MPL%202.0-brightgreen.svg" alt="License: MPL2.0" /></a>
 
 [**Gaia Sky**](https://gaiasky.space) is a real-time 3D Universe application that runs on Linux, Windows and macOS. It is developed within the framework of [ESA](https://www.esa.int/ESA)'s [Gaia mission](https://www.esa.int/Science_Exploration/Space_Science/Gaia) to chart more than 1 billion stars.
 
@@ -24,8 +23,8 @@ To get the latest up-to-date and most complete information,
 
 Gaia Sky is a 3D universe platform built using the following technologies:
 
-*   **Language:** Java
-*   **Frameworks:** [libGDX](https://libgdx.com/) (core 3D engine), [Ashley](https://github.com/libgdx/ashley) (entity-component system), [LWJGL 3](https://www.lwjgl.org/) (desktop backend).
+*   **Language:** Java/GLSL.
+*   **Frameworks:** [libGDX](https://libgdx.com/), [Ashley](https://github.com/libgdx/ashley), [LWJGL 3](https://www.lwjgl.org/).
 *   **Package Manager/Build Tool:** [Gradle](https://gradle.org/).
 *   **Scripting Interface:** Python (via [Py4J](https://www.py4j.org/)).
 *   **VR Support:** OpenXR.
