@@ -22,7 +22,10 @@ mkdir -p "$OUTPUT"
 
 # Run gitstats.
 echo "Generating gitstats..."
-uvx gitstats $GS $OUTPUT/
+uvx gitstats --site-url https://gitstats.gaiasky.space $GS $OUTPUT/
+
+# Add favicon
+cp $GS/assets/icon/gs_icon_64.png $OUTPUT/favicon.ico
 
 echo "Publishing gitstats..."
 # Publishing gitstats
