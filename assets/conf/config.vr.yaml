@@ -281,6 +281,15 @@ scene:
       detectionBufferFactor: 8.0
       # Maximum number of tiles to load per frame.
       maxTilesPerFrame: 8
+    # Low-resolution buffer settings. Some content (galaxy volumes, and whatever opts in) is drawn
+    # into a smaller buffer and upscaled when the frame is composited.
+    lowResBuffer:
+      # Scale factor of the low-resolution buffer with respect to the full-resolution one, in (0, 1].
+      # 0.6 gives a buffer of 60% the width and height of the frame.
+      fboScale: 0.6
+      # Maximum height of the low-resolution buffer, in pixels. Above this the scale is reduced (the
+      # aspect ratio is kept), so the cost of the buffer does not grow with the display resolution.
+      maxHeight: 900
   # Crosshair settings.
   crosshair:
     # Show crosshair on focus object.

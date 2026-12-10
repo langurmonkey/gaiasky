@@ -184,7 +184,7 @@ public class HybridGalaxyExportTest {
         e.add(focus);
 
         var render = new Render();
-        render.halfResolutionBuffer = false;
+        render.lowResolutionBuffer = false;
         e.add(render);
 
         var volume = new Volume();

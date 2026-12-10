@@ -24,6 +24,7 @@ import gaiasky.util.Settings.ProxySettings.ProxyBean;
 import gaiasky.util.Settings.SceneSettings.ParticleSettings;
 import gaiasky.util.Settings.SceneSettings.RendererSettings.EclipseSettings;
 import gaiasky.util.Settings.SceneSettings.RendererSettings.LineSettings;
+import gaiasky.util.Settings.SceneSettings.RendererSettings.LowResBufferSettings;
 import gaiasky.util.Settings.SceneSettings.RendererSettings.VirtualTextureSettings;
 import gaiasky.util.Settings.VersionSettings;
 import gaiasky.util.math.MathUtilsDouble;
@@ -269,6 +270,19 @@ public class SettingsManager {
             settings.scene.renderer.virtualTextures = new VirtualTextureSettings();
             settings.scene.renderer.virtualTextures.cacheSize = 8;
             settings.scene.renderer.virtualTextures.detectionBufferFactor = 8.0;
+        }
+
+        // Low-resolution buffer settings.
+        if (settings.scene.renderer.lowResBuffer == null) {
+            settings.scene.renderer.lowResBuffer = new LowResBufferSettings();
+        }
+        if (settings.scene.renderer.lowResBuffer.fboScale <= 0 || settings.scene.renderer.lowResBuffer.fboScale > 1) {
+            logger.warn("Invalid renderer::lowResBuffer::fboScale value, it must be in (0, 1]. Using 0.6.");
+            settings.scene.renderer.lowResBuffer.fboScale = 0.6;
+        }
+        if (settings.scene.renderer.lowResBuffer.maxHeight <= 0) {
+            logger.warn("Invalid renderer::lowResBuffer::maxHeight value, it must be positive. Using 900.");
+            settings.scene.renderer.lowResBuffer.maxHeight = 900;
         }
 
         // Update visibility with new elements if needed.

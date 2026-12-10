@@ -31,9 +31,22 @@ public final class PingPongBuffer implements Disposable {
     private GaiaSkyFrameBuffer ownedResult, ownedSource;
     private int ownedW, ownedH;
 
-    /** Creates a new ping-pong buffer and owns the resources. */
-    public PingPongBuffer(int width,
-                          int height,
+    /**
+     * Creates a new ping-pong buffer and owns the resources.
+     * @param fullWidth Width of the full-resolution buffer.
+     * @param fullHeight Height of the full-resolution buffer.
+     * @param lowWidth Width of the low-resolution buffer.
+     * @param lowHeight Height of the low-resolution buffer.
+     * @param pixmapFormat Pixel format.
+     * @param hasDepth Create a depth attachment.
+     * @param hasNormal Create a normal buffer.
+     * @param hasReflectionMask Create a reflection mask buffer.
+     * @param preventFloatBuffer Prevent using F16 and F32 format.
+     */
+    public PingPongBuffer(int fullWidth,
+                          int fullHeight,
+                          int lowWidth,
+                          int lowHeight,
                           Format pixmapFormat,
                           boolean hasDepth,
                           boolean hasNormal,
@@ -41,28 +54,27 @@ public final class PingPongBuffer implements Disposable {
                           boolean preventFloatBuffer) {
         ownResources = true;
 
-        // BUFFERS (FULL- and HALF-RES) USED FOR THE ACTUAL RENDERING:
+        // BUFFERS (FULL-RES and LOW-RES) USED FOR THE ACTUAL RENDERING:
         // n RENDER TARGETS:
         //      0: COLOR 0 - FLOAT TEXTURE ATTACHMENT (SCENE)
         //      1: COLOR 1 - FLOAT TEXTURE ATTACHMENT (NON_SCENE: labels, lines, grids)
         //      2: COLOR 2 - FLOAT TEXTURE ATTACHMENT (NORMAL BUFFER)
         //      3: COLOR 3 - FLOAT TEXTURE ATTACHMENT (REFLECTION MASK)
         //      4: DEPTH   - FLOAT TEXTURE ATTACHMENT (DEPTH BUFFER)
-        ownedFull = createMainFrameBuffer(width,
-                                          height,
+        ownedFull = createMainFrameBuffer(fullWidth,
+                                          fullHeight,
                                           hasDepth,
                                           hasNormal,
                                           hasReflectionMask,
                                           pixmapFormat,
                                           preventFloatBuffer);
-        // Default half-resolution factor is 0.6.
-        var halfWidth = Math.max(1000, (int) (width * 0.6));
-        var halfHeight = (int) ((float) height / (float) width * (float) halfWidth);
-        ownedLow = createMainFrameBuffer(halfWidth,
-                                         halfHeight,
+        // The low-resolution buffer only ever needs the scene colour and the depth: the composite
+        // reads those two and nothing else.
+        ownedLow = createMainFrameBuffer(lowWidth,
+                                         lowHeight,
                                          hasDepth,
-                                         hasNormal,
-                                         hasReflectionMask,
+                                         false,
+                                         false,
                                          pixmapFormat,
                                          preventFloatBuffer);
 

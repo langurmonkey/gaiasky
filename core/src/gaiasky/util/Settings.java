@@ -2075,6 +2075,7 @@ public class Settings extends SettingsObject {
             public EclipseSettings eclipses;
             public ElevationSettings elevation;
             public VirtualTextureSettings virtualTextures;
+            public LowResBufferSettings lowResBuffer;
             @JsonIgnore
             public double orbitSolidAngleThreshold = FastMath.toRadians(1.5);
 
@@ -2110,6 +2111,7 @@ public class Settings extends SettingsObject {
                 c.eclipses = this.eclipses.clone();
                 c.elevation = this.elevation.clone();
                 c.virtualTextures = this.virtualTextures.clone();
+                c.lowResBuffer = this.lowResBuffer.clone();
                 return c;
             }
 
@@ -2120,6 +2122,7 @@ public class Settings extends SettingsObject {
                 eclipses.setParent(s);
                 elevation.setParent(s);
                 virtualTextures.setParent(s);
+                lowResBuffer.setParent(s);
             }
 
             @Override
@@ -2137,6 +2140,7 @@ public class Settings extends SettingsObject {
                 eclipses.setupListeners();
                 elevation.setupListeners();
                 virtualTextures.setupListeners();
+                lowResBuffer.setupListeners();
             }
 
             @Override
@@ -2147,6 +2151,7 @@ public class Settings extends SettingsObject {
                 eclipses.dispose();
                 elevation.dispose();
                 virtualTextures.dispose();
+                lowResBuffer.dispose();
             }
 
             @Override
@@ -2331,6 +2336,46 @@ public class Settings extends SettingsObject {
                 @Override
                 public VirtualTextureSettings clone() {
                     return (VirtualTextureSettings) super.clone();
+                }
+
+                @Override
+                protected void setParentRecursive(SettingsObject s) {
+                }
+
+                @Override
+                protected void setupListeners() {
+                }
+
+                @Override
+                public void dispose() {
+                }
+
+                @Override
+                public void apply() {
+                }
+            }
+
+            /**
+             * Settings of the low-resolution buffer, used for content that does not need full
+             * resolution, like the galaxy volumes and the objects that opt in.
+             */
+            @JsonIgnoreProperties(ignoreUnknown = true)
+            public static class LowResBufferSettings extends SettingsObject {
+                /**
+                 * Scale factor of the low-resolution buffer with respect to the full-resolution one,
+                 * in (0, 1]. Defaults to 0.6.
+                 **/
+                public double fboScale = 0.6;
+                /**
+                 * Maximum height of the low-resolution buffer, in pixels. The scale is reduced so the
+                 * buffer never exceeds this, which keeps the cost constant on high-resolution
+                 * displays. Defaults to 900 (900p).
+                 **/
+                public int maxHeight = 900;
+
+                @Override
+                public LowResBufferSettings clone() {
+                    return (LowResBufferSettings) super.clone();
                 }
 
                 @Override

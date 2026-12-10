@@ -24,6 +24,7 @@ import gaiasky.render.postprocess.util.PingPongBuffer;
 import gaiasky.render.util.GaiaSkyFrameBuffer;
 import gaiasky.render.util.ItemsManager;
 import gaiasky.util.Settings.UpscaleFilter;
+import gaiasky.util.math.MathUtilsDouble;
 import org.lwjgl.opengl.GL30;
 
 import java.util.function.IntSupplier;
@@ -123,9 +124,54 @@ public final class PostProcessor implements Disposable {
                                                    boolean hasNormal,
                                                    boolean hasReflectionMask,
                                                    boolean preventFloatBuffer) {
-        PingPongBuffer buffer = new PingPongBuffer(width, height, pixmapFormat, hasDepth, hasNormal, hasReflectionMask, preventFloatBuffer);
+        var low = lowResBufferSize(width, height);
+        PingPongBuffer buffer = new PingPongBuffer(width, height, low[0], low[1], pixmapFormat, hasDepth, hasNormal, hasReflectionMask, preventFloatBuffer);
         buffers.add(buffer);
         return buffer;
+    }
+
+    /**
+     * Computes the size of the low-resolution buffer that goes with a full-resolution one.
+     * <p>
+     * The size is the full-resolution size scaled by {@code scene::renderer::lowResBuffer::fboScale},
+     * then capped so that the height never exceeds {@code scene::renderer::lowResBuffer::maxHeight},
+     * which keeps the cost constant on high-density displays. It never exceeds the full-resolution
+     * size.
+     *
+     * @param fullWidth  Width of the full-resolution buffer.
+     * @param fullHeight Height of the full-resolution buffer.
+     *
+     * @return The width and the height of the low-resolution buffer.
+     */
+    public static int[] lowResBufferSize(int fullWidth, int fullHeight) {
+        var settings = GaiaSky.settings().scene.renderer.lowResBuffer;
+        return lowResBufferSize(fullWidth, fullHeight, settings.fboScale, settings.maxHeight);
+    }
+
+    /**
+     * Pure version of {@link #lowResBufferSize(int, int)}, for testing.
+     *
+     * @param fullWidth  Width of the full-resolution buffer.
+     * @param fullHeight Height of the full-resolution buffer.
+     * @param fboScale   Scale factor, in (0, 1].
+     * @param maxHeight  Maximum height of the low-resolution buffer, in pixels. Use 0 or less for no cap.
+     *
+     * @return The width and the height of the low-resolution buffer.
+     */
+    public static int[] lowResBufferSize(int fullWidth, int fullHeight, double fboScale, int maxHeight) {
+        if (fullWidth <= 0 || fullHeight <= 0) {
+            return new int[]{1, 1};
+        }
+        var scale = MathUtilsDouble.clamp(fboScale, 0.01, 1.0);
+        var lowWidth = Math.max(1, (int) Math.round(fullWidth * scale));
+        var lowHeight = Math.max(1, (int) Math.round(fullHeight * scale));
+        if (maxHeight > 0 && lowHeight > maxHeight) {
+            // Cap the vertical resolution and keep the aspect ratio.
+            var factor = maxHeight / (double) lowHeight;
+            lowWidth = Math.max(1, (int) Math.round(lowWidth * factor));
+            lowHeight = maxHeight;
+        }
+        return new int[]{Math.min(lowWidth, fullWidth), Math.min(lowHeight, fullHeight)};
     }
 
     /** Provides a way to query the pipeline for the most used states */
