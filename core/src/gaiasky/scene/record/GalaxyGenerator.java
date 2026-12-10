@@ -806,7 +806,7 @@ public class GalaxyGenerator {
         obj.addChild("inheritOpacity", new JsonValue(false));
         // Focus: the volume is never a focus target, its parent is.
         obj.addChild("focusable", new JsonValue(focus.focusable));
-        obj.addChild("halfResolutionBuffer", new JsonValue(render.halfResolutionBuffer));
+        obj.addChild("lowResolutionBuffer", new JsonValue(render.lowResolutionBuffer));
         // Model
         if (model != null) {
             var modelObj = new JsonValue(ValueType.object);
@@ -1023,7 +1023,7 @@ public class GalaxyGenerator {
             obj.addChild("seed", new JsonValue(bb.seed));
         if (bb.morphology != null)
             obj.addChild("morphology", new JsonValue(bb.morphology.name()));
-        obj.addChild("halfResolutionBuffer", new JsonValue(render.halfResolutionBuffer));
+        obj.addChild("lowResolutionBuffer", new JsonValue(render.lowResolutionBuffer));
         addArray(obj, "textures", bb.textureFiles);
         // Misc
         obj.addChild("focusable", new JsonValue(focus.focusable));

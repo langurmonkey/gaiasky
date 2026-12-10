@@ -84,7 +84,7 @@ public class MeshBookkeepingTest {
         }
 
         @Override
-        public boolean isHalfResolutionBuffer() {
+        public boolean isLowResolutionBuffer() {
             return false;
         }
     }

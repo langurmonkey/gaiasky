@@ -347,7 +347,7 @@ public class OctreeNode implements ILineRenderable {
     }
 
     @Override
-    public boolean isHalfResolutionBuffer() {
+    public boolean isLowResolutionBuffer() {
         return false;
     }
 

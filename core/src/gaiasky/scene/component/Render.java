@@ -19,7 +19,7 @@ public class Render implements Component, IRenderable {
     /** The entity. **/
     public Entity entity;
     /** Must render this element to a half-resolution buffer in a post-pass. **/
-    public boolean halfResolutionBuffer = false;
+    public boolean lowResolutionBuffer = false;
     /** The render group. **/
     public RenderGroup renderGroup = null;
 
@@ -39,8 +39,12 @@ public class Render implements Component, IRenderable {
         return entity;
     }
 
-    public void setHalfResolutionBuffer(Boolean halfResolutionBuffer) {
-        this.halfResolutionBuffer = halfResolutionBuffer;
+    public void setLowResolutionBuffer(Boolean lowResolutionBuffer) {
+        this.lowResolutionBuffer = lowResolutionBuffer;
+    }
+
+    public void setHalfResolutionBuffer(Boolean lowResolutionBuffer) {
+        setLowResolutionBuffer(lowResolutionBuffer);
     }
 
     @Override
@@ -59,7 +63,7 @@ public class Render implements Component, IRenderable {
     }
 
     @Override
-    public boolean isHalfResolutionBuffer() {
-        return halfResolutionBuffer;
+    public boolean isLowResolutionBuffer() {
+        return lowResolutionBuffer;
     }
 }

@@ -119,7 +119,7 @@ public class BillboardSetInitializer extends AbstractInitSystem {
             } else {
                 var graph = Mapper.graph.get(entity);
                 Entity full, half;
-                if (render.halfResolutionBuffer) {
+                if (render.lowResolutionBuffer) {
                     // We are the child.
                     half = entity;
                     full = graph.parent;

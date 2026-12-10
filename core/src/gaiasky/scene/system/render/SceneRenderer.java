@@ -810,7 +810,7 @@ public class SceneRenderer implements ISceneRenderer, IObserver {
 
             // Iterate over render groups and get systems.
             var fullBuffer = pp.getCombinedBuffer().getFullBuffer();
-            var halfBuffer = pp.getCombinedBuffer().getHalfBuffer();
+            var halfBuffer = pp.getCombinedBuffer().getLowBuffer();
             boolean halfResolutionContent = hasHalfResolutionContent();
             // An atmosphere writes a non-geometric depth into the frame, so the half-resolution pass
             // must test against a copy taken before it is drawn.

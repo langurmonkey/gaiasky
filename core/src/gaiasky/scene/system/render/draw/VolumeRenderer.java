@@ -190,7 +190,7 @@ public class VolumeRenderer extends AbstractRenderSystem implements IObserver {
             return null;
         }
         var combined = pingPong.getCombinedBuffer();
-        return render.halfResolutionBuffer ? combined.getHalfBuffer() : combined.getFullBuffer();
+        return render.isLowResolutionBuffer() ? combined.getLowBuffer() : combined.getFullBuffer();
     }
     /**
      * The depth buffer to compare against: always the full-resolution one, in the colour pass a copy

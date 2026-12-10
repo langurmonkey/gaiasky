@@ -115,7 +115,7 @@ public non-sealed class BaseView extends AbstractView {
     }
 
 
-    public boolean isHalfResolutionBuffer() {
-       return render.halfResolutionBuffer;
+    public boolean isLowResolutionBuffer() {
+       return render.lowResolutionBuffer;
     }
 }

@@ -677,7 +677,7 @@ public abstract class AbstractGalaxyGenWindow extends GenericDialog implements I
         var render = Mapper.render.get(entity);
         var billboard = Mapper.billboardSet.get(entity);
         var datasets = billboard.datasets;
-        var half = render.halfResolutionBuffer;
+        var half = render.isLowResolutionBuffer();
         int channel = 0;
         for (var ds : datasets) {
             var dsTable = new Table(skin);

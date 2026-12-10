@@ -20,7 +20,7 @@ import org.lwjgl.opengl.GL30;
 public final class PingPongBuffer implements Disposable {
     public final boolean ownResources;
     // save/restore state
-    private final GaiaSkyFrameBuffer ownedFull, ownedHalf, owned1, owned2;
+    private final GaiaSkyFrameBuffer ownedFull, ownedLow, owned1, owned2;
     public Texture texture1, texture2;
     public int width, height;
     private GaiaSkyFrameBuffer buffer1, buffer2;
@@ -58,13 +58,13 @@ public final class PingPongBuffer implements Disposable {
         // Default half-resolution factor is 0.6.
         var halfWidth = Math.max(1000, (int) (width * 0.6));
         var halfHeight = (int) ((float) height / (float) width * (float) halfWidth);
-        ownedHalf = createMainFrameBuffer(halfWidth,
-                                          halfHeight,
-                                          hasDepth,
-                                          hasNormal,
-                                          hasReflectionMask,
-                                          pixmapFormat,
-                                          preventFloatBuffer);
+        ownedLow = createMainFrameBuffer(halfWidth,
+                                         halfHeight,
+                                         hasDepth,
+                                         hasNormal,
+                                         hasReflectionMask,
+                                         pixmapFormat,
+                                         preventFloatBuffer);
 
         // PING-PONG BUFFERS:
         // SINGLE RENDER TARGET WITH A COLOR TEXTURE ATTACHMENT
@@ -298,8 +298,9 @@ public final class PingPongBuffer implements Disposable {
         return ownedFull;
     }
 
-    public GaiaSkyFrameBuffer getHalfBuffer() {
-        return ownedHalf;
+    public GaiaSkyFrameBuffer getLowBuffer() {
+        return ownedLow;
+
     }
 
     // internal use

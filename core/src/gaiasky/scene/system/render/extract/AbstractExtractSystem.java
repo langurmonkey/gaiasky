@@ -72,7 +72,7 @@ public abstract class AbstractExtractSystem extends IteratingSystem {
      * @return True if added, false otherwise.
      */
     protected boolean addToRender(IRenderable renderable, RenderGroup rg) {
-        return addToRender(renderable, rg, !renderable.isHalfResolutionBuffer());
+        return addToRender(renderable, rg, !renderable.isLowResolutionBuffer());
     }
 
     /**
@@ -93,13 +93,13 @@ public abstract class AbstractExtractSystem extends IteratingSystem {
     }
 
     protected boolean isInRender(IRenderable renderable, RenderGroup rg) {
-        return renderer.getRenderLists(!renderable.isHalfResolutionBuffer()).get(rg.ordinal()).contains(renderable);
+        return renderer.getRenderLists(!renderable.isLowResolutionBuffer()).get(rg.ordinal()).contains(renderable);
     }
 
     protected boolean isInRender(IRenderable renderable, RenderGroup... rgs) {
         boolean is = false;
         for (RenderGroup rg : rgs)
-            is = is || renderer.getRenderLists(!renderable.isHalfResolutionBuffer()).get(rg.ordinal()).contains(renderable);
+            is = is || renderer.getRenderLists(!renderable.isLowResolutionBuffer()).get(rg.ordinal()).contains(renderable);
         return is;
     }
 }

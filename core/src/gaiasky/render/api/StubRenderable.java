@@ -19,7 +19,7 @@ public final class StubRenderable implements IRenderable{
     }
 
     @Override
-    public boolean isHalfResolutionBuffer() {
+    public boolean isLowResolutionBuffer() {
         return false;
     }
 }

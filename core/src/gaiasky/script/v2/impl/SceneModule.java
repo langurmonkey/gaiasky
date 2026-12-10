@@ -1242,7 +1242,7 @@ public class SceneModule extends APIModule implements IObserver, SceneAPI {
         focusVolume.focusable = false;
 
         var renderVolume = Mapper.render.get(entityVolume);
-        renderVolume.halfResolutionBuffer = false;
+        renderVolume.lowResolutionBuffer = false;
 
         // The volume is a unit sphere scaled by the body size, drawn additively. The galaxy shader is
         // the coupled gas+dust one the Milky Way uses, not the generic multi-slot one: the fields are
@@ -1343,7 +1343,7 @@ public class SceneModule extends APIModule implements IObserver, SceneAPI {
         focus.focusable = fullResolution;
 
         var render = Mapper.render.get(entity);
-        render.halfResolutionBuffer = !fullResolution;
+        render.lowResolutionBuffer = !fullResolution;
 
         if (!fullResolution) {
             // The label of a galaxy belongs to its full-resolution half.

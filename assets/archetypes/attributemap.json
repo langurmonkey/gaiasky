@@ -623,9 +623,12 @@
     },
     "Render": {
       "description": "Defines attributes that control rendering operations for this object.",
-      "halfResolutionBuffer": {
+      "lowResolutionBuffer": {
         "description": "Whether this object is to be rendered in a pass of its own, to a half-resolution buffer. That pass runs at the end of the frame, and its content is depth-tested against a snapshot of the scene depth taken before the atmosphere was drawn: real geometry (models, the volume dust front) occludes it, and the atmosphere's synthetic shell depth, written afterwards, is not in it. Defaults to ``false``.",
-        "unit": "Boolean"
+        "unit": "Boolean",
+        "aliases": [
+          "halfResolutionBuffer"
+        ]
       },
       "renderGroup": {
         "description": "This is an internal property used to fine-tune exactly the environment and shader to use to render the object. See `RenderGroup.java <https://codeberg.org/gaiasky/gaiasky/src/branch/master/core/src/gaiasky/render/RenderGroup.java>`__ for more information.",
