@@ -580,7 +580,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
             evwField.setWidth(inputSmallWidth);
             evhField = new OwnTextField("", skin, heightValidator);
             evhField.setWidth(inputSmallWidth);
-            var xxLabel = new OwnLabel("x", skin);
+            var xxLabel = new OwnLabel("×", skin);
             populateWidthHeight(true, evwField, evhField, externalView.graphics);
 
             extViewSize.add(evwField).left().padRight(pad10);
@@ -1092,7 +1092,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
                 svtCacheSize.setValueLabelTransform((val) -> {
                     var valInt = val.intValue();
                     var value = Integer.toString(valInt * valInt);
-                    return value + " (" + valInt + "x" + valInt + ")";
+                    return value + " (" + valInt + "×" + valInt + ")";
                 });
                 svtCacheSize.setTooltip(I18n.msg("gui.svt.cachesize"));
                 svtCacheSize.setName("cacheSize");
@@ -2071,7 +2071,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         // Size
         OwnLabel screenshotsSizeLabel = new OwnLabel(I18n.msg("gui.screenshots.size"), skin);
         screenshotsSizeLabel.setDisabled(settings.screenshot.isSimpleMode());
-        OwnLabel xScreenshotsLabel = new OwnLabel("x", skin);
+        OwnLabel xScreenshotsLabel = new OwnLabel("×", skin);
         IValidator screenshotsSizeValidator = new IntValidator(ScreenshotSettings.MIN_SCREENSHOT_SIZE, ScreenshotSettings.MAX_SCREENSHOT_SIZE);
         ssWidthField = new OwnTextField(Integer.toString(MathUtils.clamp(settings.screenshot.resolution[0],
                                                                          ScreenshotSettings.MIN_SCREENSHOT_SIZE,
@@ -2231,7 +2231,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         // Size
         OwnLabel frameoutputSizeLabel = new OwnLabel(I18n.msg("gui.frameoutput.size"), skin);
         frameoutputSizeLabel.setDisabled(settings.frame.isSimpleMode());
-        OwnLabel xFrameLabel = new OwnLabel("x", skin);
+        OwnLabel xFrameLabel = new OwnLabel("×", skin);
         IValidator frameoutputSizeValidator = new IntValidator(ScreenshotSettings.MIN_SCREENSHOT_SIZE, ScreenshotSettings.MAX_SCREENSHOT_SIZE);
         foWidthField = new OwnTextField(Integer.toString(MathUtils.clamp(settings.frame.resolution[0],
                                                                          ScreenshotSettings.MIN_SCREENSHOT_SIZE,

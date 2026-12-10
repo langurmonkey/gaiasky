@@ -17,12 +17,12 @@ import com.badlogic.gdx.tools.texturepacker.TexturePacker;
 public class PackUITextures {
     public static void main(String[] args) {
         TexturePacker.Settings settings = new TexturePacker.Settings();
-        settings.scale[0] = 1.5f;
+        settings.scale[0] = 1.0f;
         settings.jpegQuality = 0.95f;
         settings.maxWidth = 2048;
         settings.maxHeight = 2048;
         settings.filterMag = Texture.TextureFilter.Linear;
-        settings.filterMin = Texture.TextureFilter.Linear;
+        settings.filterMin = Texture.TextureFilter.MipMapLinearLinear;
 
         // Use current path variable
         String gs = (new java.io.File("")).getAbsolutePath();

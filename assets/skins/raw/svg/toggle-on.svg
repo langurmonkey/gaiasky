@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="500"
+   height="300"
+   viewBox="0 0 132.29166 79.374999"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   sodipodi:docname="toggle-on.svg"
+   inkscape:export-filename="../source/toggle-on.png"
+   inkscape:export-xdpi="7.6799998"
+   inkscape:export-ydpi="7.6799998"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="0.90509668"
+     inkscape:cx="112.69514"
+     inkscape:cy="-90.598056"
+     inkscape:window-width="2026"
+     inkscape:window-height="1102"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1"
+     showgrid="false" />
+  <defs
+     id="defs1" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       id="g1"
+       transform="matrix(1,0,0,1.1637931,-1.0335286,-5.4619357)"
+       style="fill:#1b1b1b;fill-opacity:1;stroke-width:1.47155278;stroke-dasharray:none">
+      <rect
+         style="fill:#1b1b1b;stroke-width:1.47155278;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:30.2362;paint-order:markers fill stroke;fill-opacity:1;stroke-dasharray:none"
+         id="rect1"
+         width="85.3592"
+         height="51.741711"
+         x="24.555387"
+         y="13.154672" />
+      <path
+         style="fill:#1b1b1b;stroke-width:1.47155278;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:30.2362;paint-order:markers fill stroke;fill-opacity:1;stroke-dasharray:none"
+         id="path1"
+         sodipodi:type="arc"
+         sodipodi:cx="24.555387"
+         sodipodi:cy="39.025528"
+         sodipodi:rx="22.947594"
+         sodipodi:ry="25.870857"
+         sodipodi:start="3.8813245"
+         sodipodi:end="3.867424"
+         sodipodi:open="true"
+         sodipodi:arc-type="arc"
+         d="M 7.6051625,21.586245 A 22.947594,25.870857 0 0 1 39.96513,19.855548 22.947594,25.870857 0 0 1 41.612714,56.331575 22.947594,25.870857 0 0 1 9.2641971,58.315789 22.947594,25.870857 0 0 1 7.3917837,21.853553" />
+      <path
+         style="fill:#1b1b1b;stroke-width:1.47155278;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:30.2362;paint-order:markers fill stroke;fill-opacity:1;stroke-dasharray:none"
+         id="path1-3"
+         sodipodi:type="arc"
+         sodipodi:cx="109.91459"
+         sodipodi:cy="39.025528"
+         sodipodi:rx="22.947594"
+         sodipodi:ry="25.870857"
+         sodipodi:start="3.8813245"
+         sodipodi:end="3.867424"
+         sodipodi:open="true"
+         sodipodi:arc-type="arc"
+         d="m 92.964364,21.586245 a 22.947594,25.870857 0 0 1 32.359966,-1.730697 22.947594,25.870857 0 0 1 1.64759,36.476027 22.947594,25.870857 0 0 1 -32.348522,1.984214 22.947594,25.870857 0 0 1 -1.872413,-36.462236" />
+    </g>
+    <g
+       id="g1-1"
+       transform="matrix(0.82877116,0,0,0.81623217,10.398068,8.1018131)"
+       style="fill:#ff00ff;fill-opacity:1">
+      <rect
+         style="fill:#ff00ff;fill-opacity:1;stroke-width:8.99999;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:30.2362;paint-order:markers fill stroke"
+         id="rect1-2"
+         width="85.3592"
+         height="51.741711"
+         x="24.555387"
+         y="13.154672" />
+      <path
+         style="fill:#ff00ff;fill-opacity:1;stroke-width:8.99999;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:30.2362;paint-order:markers fill stroke"
+         id="path1-7"
+         sodipodi:type="arc"
+         sodipodi:cx="24.555387"
+         sodipodi:cy="39.025528"
+         sodipodi:rx="22.947594"
+         sodipodi:ry="25.870857"
+         sodipodi:start="3.8813245"
+         sodipodi:end="3.867424"
+         sodipodi:open="true"
+         sodipodi:arc-type="arc"
+         d="M 7.6051625,21.586245 A 22.947594,25.870857 0 0 1 39.96513,19.855548 22.947594,25.870857 0 0 1 41.612714,56.331575 22.947594,25.870857 0 0 1 9.2641971,58.315789 22.947594,25.870857 0 0 1 7.3917837,21.853553" />
+      <path
+         style="fill:#ff00ff;fill-opacity:1;stroke-width:8.99999;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:30.2362;paint-order:markers fill stroke"
+         id="path1-3-0"
+         sodipodi:type="arc"
+         sodipodi:cx="109.91459"
+         sodipodi:cy="39.025528"
+         sodipodi:rx="22.947594"
+         sodipodi:ry="25.870857"
+         sodipodi:start="3.8813245"
+         sodipodi:end="3.867424"
+         sodipodi:open="true"
+         sodipodi:arc-type="arc"
+         d="m 92.964364,21.586245 a 22.947594,25.870857 0 0 1 32.359966,-1.730697 22.947594,25.870857 0 0 1 1.64759,36.476027 22.947594,25.870857 0 0 1 -32.348522,1.984214 22.947594,25.870857 0 0 1 -1.872413,-36.462236" />
+    </g>
+    <path
+       style="fill:#000000;fill-opacity:1;stroke:#1b1b1b;stroke-width:8.6816;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:30.2362;stroke-opacity:1;paint-order:markers fill stroke"
+       id="path2"
+       sodipodi:type="arc"
+       sodipodi:cx="100.27149"
+       sodipodi:cy="39.955704"
+       sodipodi:rx="22.924204"
+       sodipodi:ry="24.140417"
+       sodipodi:start="3.8813245"
+       sodipodi:end="3.867424"
+       sodipodi:open="true"
+       sodipodi:arc-type="arc"
+       d="m 83.338544,23.682893 a 22.924204,24.140417 0 0 1 32.326986,-1.614935 22.924204,24.140417 0 0 1 1.6459,34.036232 22.924204,24.140417 0 0 1 -32.315543,1.851495 22.924204,24.140417 0 0 1 -1.870504,-34.023364" />
+  </g>
+</svg>
