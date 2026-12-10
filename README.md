@@ -1,17 +1,12 @@
-<h3 align="center"><img src="assets/icon/gs_round_256.png" alt="Gaia Sky" width="130px"><br>Gaia Sky - <i>Open source 3D Universe platform</i></h3>
+<h1><img src="assets/icon/gs_round_256.png" alt="Gaia Sky" width="130px"><br>Gaia Sky</i></h1>
 
-<p align="center">
 [![GitStats release](https://gitstats.gaiasky.space/badges/flat/release.svg)](https://gitstats.gaiasky.space/)
 [![GitStats summary](https://gitstats.gaiasky.space/badges/flat/summary.svg)](https://gitstats.gaiasky.space/)
 [![GitStats activity](https://gitstats.gaiasky.space/badges/flat/activity.svg)](https://gitstats.gaiasky.space/)
 [![GitStats health](https://gitstats.gaiasky.space/badges/flat/health.svg)](https://gitstats.gaiasky.space/)
 <a href="https://opensource.org/licenses/MPL-2.0"><img src="https://img.shields.io/badge/license-MPL%202.0-brightgreen.svg" alt="License: MPL2.0" /></a>
-</p>
 
 [**Gaia Sky**](https://gaiasky.space) is a real-time 3D Universe application that runs on Linux, Windows and macOS. It is developed within the framework of [ESA](https://www.esa.int/ESA)'s [Gaia mission](https://www.esa.int/Science_Exploration/Space_Science/Gaia) to chart more than 1 billion stars.
-
-Gaia Sky is partly described in the paper [Gaia Sky: Navigating the Gaia Catalog](https://dx.doi.org/10.1109/TVCG.2018.2864508).
-
 
 To get the latest up-to-date and most complete information,
 
@@ -19,10 +14,13 @@ To get the latest up-to-date and most complete information,
 *  Read the [**official documentation**](https://docs.gaiasky.space) ([PDF version](https://gaia.ari.uni-heidelberg.de/gaiasky/docs-pdf))
 *  Submit a [**bug** or a **feature request**](https://codeberg.org/gaiasky/gaiasky/issues)
 *  Follow development news at [@gaiasky.bsky.social](https://bsky.app/profile/gaiasky.bsky.social) or [#GaiaSky@mastodon](https://mastodon.social/tags/GaiaSky)
+*  System paper: [Gaia Sky: Navigating the Gaia Catalog](https://dx.doi.org/10.1109/TVCG.2018.2864508).
+
+
 
 ---
 
-## 1. Overview and Stack
+## 1. Overview
 
 Gaia Sky is a 3D universe platform built using the following technologies:
 
