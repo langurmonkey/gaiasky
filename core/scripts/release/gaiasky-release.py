@@ -280,6 +280,7 @@ if __name__ == "__main__":
                 " > Create new docs tag (%s) and generate the docs: make server VERSION=%s"
                 % (arguments.tag, arguments.tag)
             )
+            print(" > Update git stats; run ./generate-gitstats")
             print(
                 " > Build AUR package (do 'makepkg --printsrcinfo > .SRCINFO') and commit AUR git repository"
             )

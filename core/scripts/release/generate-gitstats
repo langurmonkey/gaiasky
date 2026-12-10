@@ -9,9 +9,10 @@ else
   GSDIR="$GS"
 fi
 
-if ! command -v gitstats &> /dev/null
+
+if ! command -v uvx &> /dev/null
 then
-    echo "gitstats command could not be found."
+    echo "uvx is required to generate the git stats."
     exit 1
 fi
 
@@ -20,8 +21,12 @@ rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT"
 
 # Run gitstats.
-gitstats -c style=gitstats.css $GS $OUTPUT/
-cp $GS/core/scripts/release/gitstats.css $OUTPUT/
+echo "Generating gitstats..."
+uvx gitstats $GS $OUTPUT/
+
+echo "Publishing gitstats..."
+# Publishing gitstats
+rsync -avh $OUTPUT/ andromeda:/gaiasky/gitstats/
   
 # Done.
-echo "Gitstats generated into $OUTPUT"
+echo "Gitstats updated!"
