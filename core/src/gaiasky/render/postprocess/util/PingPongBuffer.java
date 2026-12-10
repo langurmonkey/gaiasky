@@ -80,7 +80,7 @@ public final class PingPongBuffer implements Disposable {
 
         // PING-PONG BUFFERS:
         // SINGLE RENDER TARGET WITH A COLOR TEXTURE ATTACHMENT
-        FrameBufferBuilder frameBufferBuilder = new FrameBufferBuilder(width, height);
+        FrameBufferBuilder frameBufferBuilder = new FrameBufferBuilder(fullWidth, fullHeight);
         addColorRenderTarget(frameBufferBuilder, pixmapFormat, preventFloatBuffer);
         owned1 = new GaiaSkyFrameBuffer(frameBufferBuilder, 0);
         owned2 = new GaiaSkyFrameBuffer(frameBufferBuilder, 0);
