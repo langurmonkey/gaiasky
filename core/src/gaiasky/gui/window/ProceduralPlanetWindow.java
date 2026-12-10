@@ -62,6 +62,8 @@ public class ProceduralPlanetWindow extends GenericDialog implements IObserver {
     private Texture currentLutTexture;
     private Cell<?> lutImageCell;
     private OwnTextButton genCloudsButton, genSurfaceButton;
+    /** Tab buttons. This window builds its own, so they are not in {@link #tabButtons}. **/
+    private Button tabSurface, tabClouds, tabAtmosphere;
     /**
      * The surface generation is enabled only when the model is <b>NOT</b> using cubemap textures.
      **/
@@ -136,7 +138,7 @@ public class ProceduralPlanetWindow extends GenericDialog implements IObserver {
         group.align(Align.left);
 
         // SURFACE TAB
-        Button tabSurface = this.surfaceEnabled ? new OwnTextButton(I18n.msg("gui.procedural.surface"), skin, "toggle-big") : null;
+        tabSurface = this.surfaceEnabled ? new OwnTextButton(I18n.msg("gui.procedural.surface"), skin, "toggle-big") : null;
         if (this.surfaceEnabled) {
             tabSurface.pad(pad10);
             tabSurface.setWidth(tabWidth);
@@ -144,13 +146,13 @@ public class ProceduralPlanetWindow extends GenericDialog implements IObserver {
         }
 
         // CLOUDS TAB
-        Button tabClouds = new OwnTextButton(I18n.msg("gui.procedural.cloud"), skin, "toggle-big");
+        tabClouds = new OwnTextButton(I18n.msg("gui.procedural.cloud"), skin, "toggle-big");
         tabClouds.pad(pad10);
         tabClouds.setWidth(tabWidth);
         group.addActor(tabClouds);
 
         // ATMOSPHERE TAB
-        Button tabAtmosphere = new OwnTextButton(I18n.msg("gui.procedural.atmosphere"), skin, "toggle-big");
+        tabAtmosphere = new OwnTextButton(I18n.msg("gui.procedural.atmosphere"), skin, "toggle-big");
         tabAtmosphere.pad(pad10);
         tabAtmosphere.setWidth(tabWidth);
         group.addActor(tabAtmosphere);
@@ -191,6 +193,11 @@ public class ProceduralPlanetWindow extends GenericDialog implements IObserver {
             @Override
             public void changed(ChangeEvent event,
                                 Actor actor) {
+                // Checking one button unchecks the others, which fire their own events: only the
+                // checked one gets to touch the tab content.
+                if (actor instanceof Button b && !b.isChecked()) {
+                    return;
+                }
                 if (contentSurface != null && tabSurface != null) {
                     contentSurface.setVisible(tabSurface.isChecked());
                 }
@@ -286,6 +293,54 @@ public class ProceduralPlanetWindow extends GenericDialog implements IObserver {
         saveTexturesGroup.addActor(saveTexturesTooltip);
         content.add(saveTexturesGroup).left();
 
+    }
+
+    /**
+     * Cycles to the next or previous tab. LB/RB and TAB end up here, both from the keyboard listener
+     * and from the gamepad one. This window builds its own tab buttons instead of the ones in
+     * {@link GenericDialog}, so the base implementation, which only knows about {@link #tabButtons},
+     * would do nothing.
+     *
+     * @param next Whether to move to the next tab or to the previous one.
+     *
+     * @return True if the tab changed.
+     */
+    private boolean switchTab(boolean next) {
+        Array<Button> tabs = new Array<>(3);
+        if (tabSurface != null) {
+            tabs.add(tabSurface);
+        }
+        if (tabClouds != null) {
+            tabs.add(tabClouds);
+        }
+        if (tabAtmosphere != null) {
+            tabs.add(tabAtmosphere);
+        }
+        if (tabs.isEmpty()) {
+            return false;
+        }
+        int index = -1;
+        for (int i = 0; i < tabs.size; i++) {
+            if (tabs.get(i).isChecked()) {
+                index = i;
+                break;
+            }
+        }
+        index = next ? (index + 1) % tabs.size : (index <= 0 ? tabs.size - 1 : index - 1);
+        // Checking a button unchecks the others through the button group, and the change listener
+        // takes care of the tab content.
+        tabs.get(index).setChecked(true);
+        return true;
+    }
+
+    @Override
+    public boolean tabLeft() {
+        return switchTab(false);
+    }
+
+    @Override
+    public boolean tabRight() {
+        return switchTab(true);
     }
 
     private final float w = 100f;

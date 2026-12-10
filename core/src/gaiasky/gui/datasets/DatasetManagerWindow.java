@@ -80,6 +80,12 @@ public class DatasetManagerWindow extends GenericDialog {
     private DatasetMode currentMode;
     private Cell<?> right;
     private OwnScrollPane leftScroll;
+    /** Scroll pane of the right pane, where the details of the selected dataset are shown. **/
+    private OwnScrollPane rightScroll;
+    /** Scroll pane of the images strip of the right pane, if the dataset has images. **/
+    private OwnScrollPane imagesScroll;
+    /** Tab buttons. This window builds its own, so they are not in {@link #tabButtons}. **/
+    private OwnTextButton tabAvail, tabInstalled;
     private int selectedIndex;
     private DatasetWatcher rightPaneWatcher;
     /** Icon width. **/
@@ -170,10 +176,10 @@ public class DatasetManagerWindow extends GenericDialog {
         }
 
 
-        OwnTextButton tabAvail = new OwnTextButton(I18n.msg("gui.download.tab.available"), skin, "toggle-big");
+        tabAvail = new OwnTextButton(I18n.msg("gui.download.tab.available"), skin, "toggle-big");
         tabAvail.pad(pad10);
         tabAvail.setWidth(tabWidth);
-        OwnTextButton tabInstalled = new OwnTextButton(tabInstalledText, skin, "toggle-big");
+        tabInstalled = new OwnTextButton(tabInstalledText, skin, "toggle-big");
         tabInstalled.pad(pad10);
         tabInstalled.setWidth(tabWidth);
 
@@ -206,6 +212,11 @@ public class DatasetManagerWindow extends GenericDialog {
             @Override
             public void changed(ChangeEvent event,
                                 Actor actor) {
+                // Checking one button unchecks the other, which fires its own event: only the
+                // checked one gets to reload the pane.
+                if (actor instanceof Button b && !b.isChecked()) {
+                    return;
+                }
                 if (tabAvail.isChecked()) {
                     if (initialized.get())
                         selectedTab = 0;
@@ -807,6 +818,8 @@ public class DatasetManagerWindow extends GenericDialog {
             watchers.remove(rightPaneWatcher);
             rightPaneWatcher = null;
         }
+        rightScroll = null;
+        imagesScroll = null;
         var rightTable = new Table(skin);
 
         if (dataset == null) {
@@ -1175,7 +1188,7 @@ public class DatasetManagerWindow extends GenericDialog {
                 rightTable.add(replacedBy).top().left().fillX().padBottom(pad10 * 3f).row();
             }
             if (imagesTable != null) {
-                var imagesScroll = new OwnScrollPane(imagesTable, skin, "minimalist-nobg");
+                imagesScroll = new OwnScrollPane(imagesTable, skin, "minimalist-nobg");
                 imagesScroll.setScrollingDisabled(false, true);
                 imagesScroll.setSmoothScrolling(false);
                 imagesScroll.setFadeScrollBars(false);
@@ -1207,6 +1220,7 @@ public class DatasetManagerWindow extends GenericDialog {
             scrollPane.setFadeScrollBars(false);
             scrollPane.setWidth(1050f);
             scrollPane.setHeight(Math.min(maxScrollHeight, rightTable.getHeight()));
+            rightScroll = scrollPane;
 
             cell.setActor(scrollPane);
             cell.top().left();
@@ -1369,6 +1383,33 @@ public class DatasetManagerWindow extends GenericDialog {
             stage.setKeyboardFocus(filter);
         }
         return gd;
+    }
+
+    /**
+     * Switches to the other tab. LB/RB and TAB end up here, both from the keyboard listener and from
+     * the gamepad one. This window builds its own tab buttons instead of the ones in
+     * {@link gaiasky.gui.window.GenericDialog}, so the base implementation, which only knows about
+     * {@link #tabButtons}, would do nothing.
+     */
+    private boolean switchTab() {
+        if (tabAvail == null || tabInstalled == null) {
+            return false;
+        }
+        // Checking the other button unchecks this one through the button group, and the change
+        // listener takes care of reloading the pane and setting the focus.
+        var target = tabInstalled.isChecked() ? tabAvail : tabInstalled;
+        target.setChecked(true);
+        return true;
+    }
+
+    @Override
+    public boolean tabLeft() {
+        return switchTab();
+    }
+
+    @Override
+    public boolean tabRight() {
+        return switchTab();
     }
 
     @Override
@@ -1848,6 +1889,20 @@ public class DatasetManagerWindow extends GenericDialog {
         @Override
         public void moveDown() {
             down();
+        }
+
+        @Override
+        protected ScrollPane getDefaultScrollPane() {
+            // The left pane is navigated with the focus, which scrolls it, so the stick drives the
+            // pane that holds the details of the selected dataset.
+            return rightScroll != null ? rightScroll : super.getDefaultScrollPane();
+        }
+
+        @Override
+        protected ScrollPane getDefaultHorizontalScrollPane() {
+            // The images strip is the only thing that scrolls sideways here, and it cannot take the
+            // focus, so the horizontal stick always drives it.
+            return imagesScroll;
         }
     }
 }

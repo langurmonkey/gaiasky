@@ -354,6 +354,24 @@ public class GuiUtils {
     }
 
     /**
+     * Gets the first scroll pane ancestor of the given actor that is enabled for horizontal
+     * scrolling.
+     *
+     * @param actor The actor.
+     *
+     * @return The first horizontally scrollable ancestor. Null if it does not exist.
+     */
+    public static ScrollPane getHorizontalScrollPaneAncestor(Actor actor) {
+        if (actor == null) {
+            return null;
+        }
+        if (actor instanceof ScrollPane scroll && !scroll.isScrollingDisabledX()) {
+            return scroll;
+        }
+        return getHorizontalScrollPaneAncestor(actor.getParent());
+    }
+
+    /**
      * If the given actor has a scroll pane ancestor, this method makes sure that
      * the actor is visible by moving the scroll position if required.
      *

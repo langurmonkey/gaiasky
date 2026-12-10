@@ -12,6 +12,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Button;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener.ChangeEvent;
@@ -275,8 +276,12 @@ public abstract class GuiGamepadListener extends AbstractGamepadListener {
             // Up/down in select box.
             GuiUtils.selectBoxMoveSelection(value < 0, false, sb);
         } else {
-            // Move scroll.
-            var scroll = GuiUtils.getScrollPaneIn(getContentContainers().get(0));
+            // Scroll the pane the focus is in, so the stick acts on what is being navigated, and
+            // fall back to the first pane of the content when the focus is outside of any.
+            var scroll = GuiUtils.getScrollPaneAncestor(focus);
+            if (scroll == null) {
+                scroll = getDefaultScrollPane();
+            }
             if (scroll != null) {
                 scroll.setScrollY(scroll.getScrollY() + 300 * value);
             }
@@ -284,10 +289,21 @@ public abstract class GuiGamepadListener extends AbstractGamepadListener {
     }
 
     /**
+     * The scroll pane the vertical right stick drives when the focused widget is not inside one.
+     * Defaults to the first scroll pane of the main content container.
+     *
+     * @return The scroll pane.
+     */
+    protected ScrollPane getDefaultScrollPane() {
+        return GuiUtils.getScrollPaneIn(getContentContainers().get(0));
+    }
+
+    /**
      * By default, the horizontal right stick does:
      * <ul>
      *     <li>Move sliders right and left.</li>
      *     <li>Move selection in select boxes.</li>
+     *     <li>Scroll the pane the focus is in left and right, if it scrolls horizontally.</li>
      * </ul>
      *
      * @param value The axis value.
@@ -301,7 +317,27 @@ public abstract class GuiGamepadListener extends AbstractGamepadListener {
             GuiUtils.sliderMove(value > 0, 0.05f, (Slider) focus);
         } else if (focus instanceof SelectBox sb) {
             GuiUtils.selectBoxMoveSelection(value < 0, false, sb);
+        } else {
+            // Like the vertical stick: act on the pane the focus is in, and fall back to the one the
+            // window nominates when the focus is not inside a horizontally scrollable pane.
+            var scroll = GuiUtils.getHorizontalScrollPaneAncestor(focus);
+            if (scroll == null) {
+                scroll = getDefaultHorizontalScrollPane();
+            }
+            if (scroll != null) {
+                scroll.setScrollX(scroll.getScrollX() + 300 * value);
+            }
         }
+    }
+
+    /**
+     * The horizontally scrollable pane the right stick drives when the focused widget is not inside
+     * one. By default there is none.
+     *
+     * @return The scroll pane, or null.
+     */
+    protected ScrollPane getDefaultHorizontalScrollPane() {
+        return null;
     }
 
     /**

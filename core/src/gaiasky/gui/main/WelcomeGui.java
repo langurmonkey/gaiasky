@@ -10,6 +10,7 @@ package gaiasky.gui.main;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.assets.AssetManager;
 import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.controllers.Controller;
@@ -1376,16 +1377,27 @@ public class WelcomeGui extends AbstractGui {
     }
 
     private boolean up() {
-        if (currentSelected == 0) {
-            currentSelected = buttonList.size - 1;
-        } else {
-            currentSelected = (currentSelected - 1) % buttonList.size;
-        }
-        return updateFocused();
+        return moveSelection(-1);
     }
 
     private boolean down() {
-        currentSelected = (currentSelected + 1) % buttonList.size;
+        return moveSelection(1);
+    }
+
+    /** The buttons are laid out in a single column, so horizontal movement goes through the same list. **/
+    private boolean left() {
+        return moveSelection(-1);
+    }
+
+    private boolean right() {
+        return moveSelection(1);
+    }
+
+    private boolean moveSelection(int delta) {
+        if (buttonList == null || buttonList.size == 0) {
+            return false;
+        }
+        currentSelected = Math.floorMod(currentSelected + delta, buttonList.size);
         return updateFocused();
     }
 
@@ -1442,6 +1454,30 @@ public class WelcomeGui extends AbstractGui {
             return down();
         }
 
+        @Override
+        public boolean moveLeft() {
+            return left();
+        }
+
+        @Override
+        public boolean moveRight() {
+            return right();
+        }
+
+        @Override
+        protected boolean pollKeys() {
+            // The base class only repeats the vertical arrows.
+            if (super.pollKeys()) {
+                return true;
+            }
+            if (isKeyPressed(Keys.LEFT)) {
+                return left();
+            } else if (isKeyPressed(Keys.RIGHT)) {
+                return right();
+            }
+            return false;
+        }
+
     }
 
     /**
@@ -1474,6 +1510,14 @@ public class WelcomeGui extends AbstractGui {
                     up();
                     return true;
                 }
+                value = (float) applyZeroPoint(lastControllerUsed.getAxis(mappings.getAxisLstickH()));
+                if (value > 0) {
+                    right();
+                    return true;
+                } else if (value < 0) {
+                    left();
+                    return true;
+                }
             }
             return false;
         }
@@ -1485,6 +1529,12 @@ public class WelcomeGui extends AbstractGui {
                 return true;
             } else if (isKeyPressed(mappings.getButtonDpadDown())) {
                 down();
+                return true;
+            } else if (isKeyPressed(mappings.getButtonDpadLeft())) {
+                left();
+                return true;
+            } else if (isKeyPressed(mappings.getButtonDpadRight())) {
+                right();
                 return true;
             }
             return false;
@@ -1505,6 +1555,12 @@ public class WelcomeGui extends AbstractGui {
                 lastButtonPollTime = now;
             } else if (buttonCode == mappings.getButtonDpadDown()) {
                 down();
+                lastButtonPollTime = now;
+            } else if (buttonCode == mappings.getButtonDpadLeft()) {
+                left();
+                lastButtonPollTime = now;
+            } else if (buttonCode == mappings.getButtonDpadRight()) {
+                right();
                 lastButtonPollTime = now;
             }
             lastControllerUsed = controller;
@@ -1533,6 +1589,16 @@ public class WelcomeGui extends AbstractGui {
                         lastAxisEvtTime = now;
                     } else if (value < 0) {
                         up();
+                        lastAxisEvtTime = now;
+                    }
+                } else if (axisCode == mappings.getAxisLstickH()) {
+                    value = (float) applyZeroPoint(value);
+                    // LEFT STICK horizontal - move along the same list, which is laid out in a column
+                    if (value > 0) {
+                        right();
+                        lastAxisEvtTime = now;
+                    } else if (value < 0) {
+                        left();
                         lastAxisEvtTime = now;
                     }
                 }

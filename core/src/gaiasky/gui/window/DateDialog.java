@@ -44,6 +44,8 @@ public class DateDialog extends GenericDialog {
     private final ZoneId timeZone;
     private final AtomicBoolean initialized;
     private Instant current;
+    /** Tab buttons. This dialog builds its own, so they are not in {@link #tabButtons}. **/
+    private OwnTextButton tabUTC, tabJD;
 
     private final DateTimeFormatter dfDate;
     private final DateTimeFormatter dfEra;
@@ -83,11 +85,11 @@ public class DateDialog extends GenericDialog {
         HorizontalGroup tabGroup = new HorizontalGroup();
         tabGroup.align(Align.center);
         float tabWidth = 300f;
-        OwnTextButton tabUTC = new OwnTextButton(I18n.msg("gui.time.time.zone", timeZone.getDisplayName(TextStyle.SHORT, I18n.locale)), skin,
-                                                       "toggle-big");
+        tabUTC = new OwnTextButton(I18n.msg("gui.time.time.zone", timeZone.getDisplayName(TextStyle.SHORT, I18n.locale)), skin,
+                                    "toggle-big");
         tabUTC.pad(pad10);
         tabUTC.setWidth(tabWidth);
-        OwnTextButton tabJD = new OwnTextButton(I18n.msg("gui.time.julian"), skin, "toggle-big");
+        tabJD = new OwnTextButton(I18n.msg("gui.time.julian"), skin, "toggle-big");
         tabJD.pad(pad10);
         tabJD.setWidth(tabWidth);
         tabGroup.addActor(tabUTC);
@@ -119,6 +121,11 @@ public class DateDialog extends GenericDialog {
         ChangeListener tabListener = new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
+                // Checking one button unchecks the other, which fires its own event: only the
+                // checked one gets to reload the content.
+                if (actor instanceof Button b && !b.isChecked()) {
+                    return;
+                }
                 if (tabUTC.isChecked()) {
                     tab = DateDialogTab.TIME;
                     if (initialized.get())
@@ -152,6 +159,33 @@ public class DateDialog extends GenericDialog {
 
         initialized.set(true);
 
+    }
+
+    /**
+     * Switches to the other tab. LB/RB and TAB end up here, both from the keyboard listener and from
+     * the gamepad one. This dialog builds its own tab buttons instead of the ones in
+     * {@link GenericDialog}, so the base implementation, which only knows about
+     * {@link #tabButtons}, would do nothing.
+     */
+    private boolean switchTab() {
+        if (tabUTC == null || tabJD == null) {
+            return false;
+        }
+        // Checking the other button unchecks this one through the button group, and the change
+        // listener takes care of reloading the content and setting the focus.
+        var target = tabUTC.isChecked() ? tabJD : tabUTC;
+        target.setChecked(true);
+        return true;
+    }
+
+    @Override
+    public boolean tabLeft() {
+        return switchTab();
+    }
+
+    @Override
+    public boolean tabRight() {
+        return switchTab();
     }
 
     /**
