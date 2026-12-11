@@ -1082,12 +1082,18 @@ public class Settings extends SettingsObject {
          **/
         @JsonIgnore
         final public double[] dynamicResolutionScale = new double[]{1f, 0.85f, 0.75f, 0.5f};
-        /** Frame rate below which the dynamic resolution goes down one level. **/
+        /** Frame time, in milliseconds, above which the dynamic resolution goes down one level. Default is ~33.3ms (~30fps). **/
         @JsonIgnore
-        public int dynamicResolutionFpsDown = 30;
-        /** Frame rate above which the dynamic resolution goes up one level. **/
+        public float dynamicResolutionFrameTimeDownMs = 1000f / 30f;
+        /** Frame time, in milliseconds, below which the dynamic resolution goes up one level. Default is ~16.6ms (~60fps). **/
         @JsonIgnore
-        public int dynamicResolutionFpsUp = 60;
+        public float dynamicResolutionFrameTimeUpMs = 1000f / 60f;
+        /**
+         * Lowest screen percentage, in percent, the dynamic resolution is allowed to reach. The ladder in
+         * {@link #dynamicResolutionScale} is clamped to this value, so the levels below it are never used.
+         **/
+        @JsonIgnore
+        public float dynamicResolutionMinScreenPercentage = 50f;
         /** Graphics quality includes texture size and the fidelity of some effects. **/
         public GraphicsQuality quality;
         public int[] resolution;

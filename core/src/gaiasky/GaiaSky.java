@@ -297,6 +297,7 @@ public final class GaiaSky implements ApplicationListener, IObserver {
                 final var w = settings.runtime.openXr ? settings.graphics.backBufferResolution[0] : (int) (tw * settings.graphics.backBufferScale);
                 final var h = settings.runtime.openXr ? settings.graphics.backBufferResolution[1] : (int) (th * settings.graphics.backBufferScale);
                 /* RENDER THE SCENE. */
+                dynamicResolutionManager.beginFrame();
                 sceneRenderer.clearScreen();
                 var ppb = gaiaSkyAssets.postProcessor.getPostProcessBean(RenderType.screen);
                 if (ppb != null) sceneRenderer.render(cameraManager, t, w, h, tw, th, null, ppb);
@@ -311,6 +312,7 @@ public final class GaiaSky implements ApplicationListener, IObserver {
                 if (mainVRGui != null) {
                     mainVRGui.render(0, 0);
                 }
+                dynamicResolutionManager.endFrame();
             }
         }
         // Clean lists.
