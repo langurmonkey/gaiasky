@@ -42,6 +42,7 @@ import gaiasky.gui.vr.MainVRGui;
 import gaiasky.gui.vr.StandaloneVRGui;
 import gaiasky.gui.vr.WelcomeGuiVR;
 import gaiasky.render.ComponentTypes;
+import gaiasky.render.DynamicResolutionManager;
 import gaiasky.render.ComponentTypes.ComponentType;
 import gaiasky.render.api.IPostProcessor;
 import gaiasky.render.api.IPostProcessor.RenderType;
@@ -220,16 +221,9 @@ public final class GaiaSky implements ApplicationListener, IObserver {
      */
     private GuiRegistry guiRegistry;
     /**
-     * Dynamic resolution level, the index in {@link gaiasky.util.Settings.GraphicsSettings#dynamicResolutionScale}
-     * 0 - native
-     * 1 - level 1
-     * 2 - level 2
+     * Manages the dynamic resolution loop.
      */
-    private int dynamicResolutionLevel = 0;
-    /** Time of the last dynamic resolution change. **/
-    private long lastDynamicResolutionChange = 0;
-    /** Dynamic resolution (smoothed) FPS. **/
-    private float fps;
+    private final DynamicResolutionManager dynamicResolutionManager = new DynamicResolutionManager();
     /** Global units per pixel. **/
     private float unitsPerPixel = 1;
     /**
@@ -327,23 +321,9 @@ public final class GaiaSky implements ApplicationListener, IObserver {
         if (settings.graphics.fpsLimit > 0.0) {
             // If FPS limit is on, dynamic resolution is off.
             targetFrameRate(settings.graphics.fpsLimit);
-        } else if (!settings.program.isStereoOrCubemap() && settings.graphics.dynamicResolution && TimeUtils.timeSinceMillis(
-                startTimeScene) > 10000 && TimeUtils.millis() - lastDynamicResolutionChange > 1000 && !settings.runtime.openXr) {
+        } else {
             // Dynamic resolution, adjust the back-buffer scale depending on the frame rate.
-            // Use a low-pass filter.
-            fps = MathUtilsDouble.lowPass(1f / graphics.getDeltaTime(), fps, 10f);
-
-            if (fps < 30 && dynamicResolutionLevel < settings.graphics.dynamicResolutionScale.length - 1) {
-                // Downscale.
-                settings.graphics.backBufferScale = settings.graphics.dynamicResolutionScale[++dynamicResolutionLevel];
-                postRunnable(() -> resizeImmediate(graphics.getWidth(), graphics.getHeight(), true, true, false, false));
-                lastDynamicResolutionChange = TimeUtils.millis();
-            } else if (fps > 60 && dynamicResolutionLevel > 0) {
-                // Move up.
-                settings.graphics.backBufferScale = settings.graphics.dynamicResolutionScale[--dynamicResolutionLevel];
-                postRunnable(() -> resizeImmediate(graphics.getWidth(), graphics.getHeight(), true, true, false, false));
-                lastDynamicResolutionChange = TimeUtils.millis();
-            }
+            dynamicResolutionManager.update(startTimeScene);
         }
 
     };
@@ -818,8 +798,8 @@ public final class GaiaSky implements ApplicationListener, IObserver {
 
                 // Dynamic resolution.
                 if (settings.graphics.dynamicResolution) {
-                    EventManager.publish(Event.DEBUG_DYN_RES, this, dynamicResolutionLevel,
-                                         settings.graphics.dynamicResolutionScale[dynamicResolutionLevel]);
+                    EventManager.publish(Event.DEBUG_DYN_RES, this, dynamicResolutionManager.getLevel(),
+                                         settings.graphics.dynamicResolutionScale[dynamicResolutionManager.getLevel()]);
                 }
 
                 // Octree objects.
@@ -1069,9 +1049,9 @@ public final class GaiaSky implements ApplicationListener, IObserver {
         }
 
         // Revert back-buffer resolution.
-        if (dynamicResolutionLevel > 0 && settings.graphics.backBufferScale == settings.graphics.dynamicResolutionScale[0]) {
+        if (dynamicResolutionManager.getLevel() > 0 && settings.graphics.backBufferScale == settings.graphics.dynamicResolutionScale[0]) {
             settings.graphics.backBufferScale = 1f;
-            dynamicResolutionLevel = 0;
+            dynamicResolutionManager.resetLevelQuiet();
         }
 
         // Persist settings and bookmarks.
@@ -1159,14 +1139,7 @@ public final class GaiaSky implements ApplicationListener, IObserver {
      * Disables dynamic resolution, if active, restores the back-buffer scale and rebuilds the buffers.
      */
     public void resetDynamicResolution() {
-        // Dynamic resolution may already be off in the settings (e.g. the preferences window writes the
-        // flag before posting this), so also check the level to know whether it was actually driving the scale.
-        var wasActive = settings.graphics.dynamicResolution || dynamicResolutionLevel > 0;
-        settings.graphics.dynamicResolution = false;
-        if (wasActive) {
-            settings.graphics.backBufferScale = 1f;
-        }
-        resetDynamicResolutionLevel();
+        dynamicResolutionManager.disable();
     }
 
     /**
@@ -1174,13 +1147,7 @@ public final class GaiaSky implements ApplicationListener, IObserver {
      * rebuilds the buffers. Call after enabling dynamic resolution or after setting the scale manually.
      */
     public void resetDynamicResolutionLevel() {
-        dynamicResolutionLevel = 0;
-        lastDynamicResolutionChange = 0;
-        if (settings.graphics.dynamicResolution) {
-            // Start from the native scale, otherwise the loop starts from whatever was set manually.
-            settings.graphics.backBufferScale = settings.graphics.dynamicResolutionScale[0];
-        }
-        postRunnable(() -> resizeImmediate(graphics.getWidth(), graphics.getHeight(), true, true, false, false));
+        dynamicResolutionManager.resetLevel();
     }
 
     public FrameBuffer getBackRenderBuffer() {

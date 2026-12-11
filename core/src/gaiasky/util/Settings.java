@@ -1082,6 +1082,12 @@ public class Settings extends SettingsObject {
          **/
         @JsonIgnore
         final public double[] dynamicResolutionScale = new double[]{1f, 0.85f, 0.75f, 0.5f};
+        /** Frame rate below which the dynamic resolution goes down one level. **/
+        @JsonIgnore
+        public int dynamicResolutionFpsDown = 30;
+        /** Frame rate above which the dynamic resolution goes up one level. **/
+        @JsonIgnore
+        public int dynamicResolutionFpsUp = 60;
         /** Graphics quality includes texture size and the fidelity of some effects. **/
         public GraphicsQuality quality;
         public int[] resolution;
