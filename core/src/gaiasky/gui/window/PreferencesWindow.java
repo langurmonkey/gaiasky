@@ -147,6 +147,8 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
     private OwnSliderReset filmGrain;
     private OwnSliderReset svtCacheSize;
     private OwnSliderReset backBufferScale;
+    private OwnSliderReset lowResBufferScale;
+    private OwnSliderReset lowResBufferMaxHeight;
     private OwnSliderReset motionBlur;
     private OwnSliderReset tessQuality;
     private OwnSliderReset celestialSphereIndexOfRefraction;
@@ -1141,64 +1143,6 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
                 experimental.add(reprojectionLabel).left().padRight(pad34).padBottom(pad10);
                 experimental.add(reprojectionMode).left().padRight(pad18).padBottom(pad10).row();
 
-                // Dynamic resolution
-                OwnLabel dynamicResolutionLabel = new OwnLabel(I18n.msg("gui.dynamicresolution"), skin);
-                dynamicResolution = new OwnCheckBox("", skin);
-                dynamicResolution.setChecked(settings.graphics.dynamicResolution);
-                OwnImageButton dynamicResolutionTooltip = new OwnImageButton(skin, "tooltip");
-                dynamicResolutionTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.dynamicresolution.info"), skin));
-
-                experimental.add(dynamicResolutionLabel).left().padRight(pad34).padBottom(pad10);
-                experimental.add(dynamicResolution).left().padRight(pad18).padBottom(pad10);
-                experimental.add(dynamicResolutionTooltip).left().padBottom(pad10).row();
-
-                // Back-buffer scale
-                OwnLabel backBufferScaleLabel = new OwnLabel(I18n.msg("gui.backbuffer.scale"), skin);
-                backBufferScaleLabel.setDisabled(settings.graphics.dynamicResolution);
-                backBufferScale = new OwnSliderReset("",
-                                                     Constants.BACKBUFFER_SCALE_MIN,
-                                                     Constants.BACKBUFFER_SCALE_MAX,
-                                                     Constants.SLIDER_STEP_TINY,
-                                                     1f,
-                                                     skin);
-                backBufferScale.setTooltip(I18n.msg("gui.backbuffer.scale.info"));
-                backBufferScale.setWidth(sliderWidth);
-                backBufferScale.setMappedValue(settings.graphics.backBufferScale);
-                backBufferScale.setDisabled(settings.graphics.dynamicResolution);
-                OwnImageButton backBufferTooltip = new OwnImageButton(skin, "tooltip");
-                dynamicResolution.addListener((event) -> {
-                    if (event instanceof ChangeEvent) {
-                        backBufferScale.setDisabled(dynamicResolution.isChecked());
-                        backBufferScaleLabel.setDisabled(dynamicResolution.isChecked());
-                        return true;
-                    }
-                    return false;
-                });
-
-                experimental.add(backBufferScaleLabel).left().padRight(pad34).padBottom(pad10);
-                experimental.add(backBufferScale).left().padRight(pad18).padBottom(pad10);
-                experimental.add(backBufferTooltip).left().padBottom(pad10).row();
-
-                // Upscale filter
-                OwnLabel upscaleFilterLabel = new OwnLabel(I18n.msg("gui.upscale.filter"), skin);
-                UpscaleFilter[] upscaleFilterValues = UpscaleFilter.values();
-                upscaleFilter = new OwnSelectBox<>(skin);
-                upscaleFilter.setItems(upscaleFilterValues);
-                upscaleFilter.setWidth(selectWidth);
-                upscaleFilter.setSelected(upscaleFilterValues[settings.postprocess.upscaleFilter.ordinal()]);
-                upscaleFilter.addListener(new OwnTextTooltip(I18n.msg("gui.upscale.filter.info"), skin));
-                upscaleFilter.addListener((event) -> {
-                    if (event instanceof ChangeEvent) {
-                        var newMode = upscaleFilter.getSelected();
-                        EventManager.publish(Event.UPSCALE_FILTER_CMD, this, upscaleFilter.getSelected());
-                        return true;
-                    }
-                    return false;
-                });
-
-                experimental.add(upscaleFilterLabel).left().padRight(pad34).padBottom(pad10);
-                experimental.add(upscaleFilter).left().padRight(pad18).padBottom(pad10).row();
-
                 // Index of refraction of celestial sphere
                 OwnLabel celestialSphereIndexOfRefractionLabel = new OwnLabel(I18n.msg("gui.indexofrefraction"), skin);
                 celestialSphereIndexOfRefraction = new OwnSliderReset("", 1.f, 2.5f, 0.05f, 1f, skin);
@@ -1241,7 +1185,6 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
                 experimental.add(motionBlur).left().padRight(pad18).padBottom(pad10);
 
                 // LABELS
-                labels.addAll(dynamicResolutionLabel);
                 labels.addAll(ssrLabel);
 
                 // Add to content
@@ -1708,8 +1651,119 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         /*
          * ==== PERFORMANCE ====
          */
-        Table contentPerformance = new Table(skin);
-        contentPerformance.align(Align.top | Align.left);
+        Table contentPerformanceTable = new Table(skin);
+        OwnScrollPane contentPerformance = new OwnScrollPane(contentPerformanceTable, skin, "minimalist-nobg");
+        contentPerformance.setHeight(scrollHeight);
+        contentPerformance.setScrollingDisabled(true, false);
+        contentPerformance.setFadeScrollBars(false);
+        contentPerformanceTable.align(Align.top | Align.left);
+
+        // BUFFERS AND RESOLUTION
+        {
+            OwnLabel titleBuffers = new OwnLabel(I18n.msg("gui.buffers"), skin, "header");
+            Table buffers = new Table(skin);
+
+            // Dynamic resolution
+            OwnLabel dynamicResolutionLabel = new OwnLabel(I18n.msg("gui.dynamicresolution"), skin);
+            dynamicResolution = new OwnCheckBox("", skin);
+            dynamicResolution.setChecked(settings.graphics.dynamicResolution);
+            OwnImageButton dynamicResolutionTooltip = new OwnImageButton(skin, "tooltip");
+            dynamicResolutionTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.dynamicresolution.info"), skin));
+
+            // Back-buffer scale
+            OwnLabel backBufferScaleLabel = new OwnLabel(I18n.msg("gui.backbuffer.scale"), skin);
+            backBufferScaleLabel.setDisabled(settings.graphics.dynamicResolution);
+            backBufferScale = new OwnSliderReset("",
+                                                 Constants.BACKBUFFER_SCALE_MIN,
+                                                 Constants.BACKBUFFER_SCALE_MAX,
+                                                 Constants.SLIDER_STEP_TINY,
+                                                 1f,
+                                                 skin);
+            backBufferScale.setTooltip(I18n.msg("gui.backbuffer.scale.info"));
+            backBufferScale.setWidth(sliderWidth);
+            backBufferScale.setMappedValue(settings.graphics.backBufferScale);
+            backBufferScale.setDisabled(settings.graphics.dynamicResolution);
+            OwnImageButton backBufferTooltip = new OwnImageButton(skin, "tooltip");
+            backBufferTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.backbuffer.scale.info"), skin));
+            dynamicResolution.addListener((event) -> {
+                if (event instanceof ChangeEvent) {
+                    backBufferScale.setDisabled(dynamicResolution.isChecked());
+                    backBufferScaleLabel.setDisabled(dynamicResolution.isChecked());
+                    return true;
+                }
+                return false;
+            });
+
+            buffers.add(dynamicResolutionLabel).left().padRight(pad34).padBottom(pad10);
+            buffers.add(dynamicResolution).left().padRight(pad18).padBottom(pad10);
+            buffers.add(dynamicResolutionTooltip).left().padBottom(pad10).row();
+
+            buffers.add(backBufferScaleLabel).left().padRight(pad34).padBottom(pad10);
+            buffers.add(backBufferScale).left().padRight(pad18).padBottom(pad10);
+            buffers.add(backBufferTooltip).left().padBottom(pad10).row();
+
+            // Upscale filter
+            OwnLabel upscaleFilterLabel = new OwnLabel(I18n.msg("gui.upscale.filter"), skin);
+            UpscaleFilter[] upscaleFilterValues = UpscaleFilter.values();
+            upscaleFilter = new OwnSelectBox<>(skin);
+            upscaleFilter.setItems(upscaleFilterValues);
+            upscaleFilter.setWidth(selectWidth);
+            upscaleFilter.setSelected(upscaleFilterValues[settings.postprocess.upscaleFilter.ordinal()]);
+            upscaleFilter.addListener(new OwnTextTooltip(I18n.msg("gui.upscale.filter.info"), skin));
+            upscaleFilter.addListener((event) -> {
+                if (event instanceof ChangeEvent) {
+                    var newMode = upscaleFilter.getSelected();
+                    EventManager.publish(Event.UPSCALE_FILTER_CMD, this, upscaleFilter.getSelected());
+                    return true;
+                }
+                return false;
+            });
+
+            buffers.add(upscaleFilterLabel).left().padRight(pad34).padBottom(pad10);
+            buffers.add(upscaleFilter).left().padRight(pad18).padBottom(pad10).row();
+
+            // Low-res buffer scale
+            var lowRes = settings.scene.renderer.lowResBuffer;
+            OwnLabel lowResScaleLabel = new OwnLabel(I18n.msg("gui.lowresbuffer.scale"), skin);
+            lowResBufferScale = new OwnSliderReset("",
+                                                   Constants.LOWRES_BUFFER_SCALE_MIN,
+                                                   Constants.LOWRES_BUFFER_SCALE_MAX,
+                                                   Constants.LOWRES_BUFFER_SCALE_STEP,
+                                                   (float) lowRes.fboScale,
+                                                   skin);
+            lowResBufferScale.setTooltip(I18n.msg("gui.lowresbuffer.scale.info"));
+            lowResBufferScale.setValueSuffix("x");
+            lowResBufferScale.setWidth(sliderWidth);
+            lowResBufferScale.setValue((float) lowRes.fboScale);
+            OwnImageButton lowResScaleTooltip = new OwnImageButton(skin, "tooltip");
+            lowResScaleTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.lowresbuffer.scale.info"), skin));
+
+            // Low-res buffer max height
+            OwnLabel lowResMaxHeightLabel = new OwnLabel(I18n.msg("gui.lowresbuffer.maxheight"), skin);
+            lowResBufferMaxHeight = new OwnSliderReset("",
+                                                       Constants.LOWRES_BUFFER_MIN_HEIGHT,
+                                                       Constants.LOWRES_BUFFER_MAX_HEIGHT,
+                                                       Constants.LOWRES_BUFFER_HEIGHT_STEP,
+                                                       lowRes.maxHeight,
+                                                       skin);
+            lowResBufferMaxHeight.setTooltip(I18n.msg("gui.lowresbuffer.maxheight.info"));
+            lowResBufferMaxHeight.setValueSuffix(" px");
+            lowResBufferMaxHeight.setWidth(sliderWidth);
+            lowResBufferMaxHeight.setValue(lowRes.maxHeight);
+            OwnImageButton lowResMaxHeightTooltip = new OwnImageButton(skin, "tooltip");
+            lowResMaxHeightTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.lowresbuffer.maxheight.info"), skin));
+
+            buffers.add(lowResScaleLabel).left().padRight(pad34).padBottom(pad10);
+            buffers.add(lowResBufferScale).left().padRight(pad18).padBottom(pad10);
+            buffers.add(lowResScaleTooltip).left().padBottom(pad10).row();
+            buffers.add(lowResMaxHeightLabel).left().padRight(pad34).padBottom(pad10);
+            buffers.add(lowResBufferMaxHeight).left().padRight(pad18).padBottom(pad10);
+            buffers.add(lowResMaxHeightTooltip).left().padBottom(pad10).row();
+
+            labels.addAll(dynamicResolutionLabel, backBufferScaleLabel, upscaleFilterLabel, lowResScaleLabel, lowResMaxHeightLabel);
+
+            addContentGroup(contentPerformanceTable, titleBuffers, buffers, 0f);
+        }
 
         // MULTITHREADING
         OwnLabel titleMultiThread = new OwnLabel(I18n.msg("gui.multithreading"), skin, "header");
@@ -1767,7 +1821,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         });
 
         // Add to content
-        addContentGroup(contentPerformance, titleMultiThread, multiThread, 0f);
+        addContentGroup(contentPerformanceTable, titleMultiThread, multiThread);
 
         // ORBITAL ELEMENTS PATH
         OwnLabel titleElementsPath = new OwnLabel(I18n.msg("gui.elementspath"), skin, "header");
@@ -1795,7 +1849,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         elementsPath.add(elementsPathSelect).left().padBottom(pad10).row();
         elementsPath.add(elementsPathInfo).colspan(2).left();
 
-        addContentGroup(contentPerformance, titleElementsPath, elementsPath);
+        addContentGroup(contentPerformanceTable, titleElementsPath, elementsPath);
 
         // DRAW DISTANCE
         OwnLabel titleLod = new OwnLabel(I18n.msg("gui.lod"), skin, "header");
@@ -1834,7 +1888,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         lod.add(lodTooltip).left().padBottom(pad10);
 
         // Add to content
-        addContentGroup(contentPerformance, titleLod, lod);
+        addContentGroup(contentPerformanceTable, titleLod, lod);
 
         // VELOCITY VECTORS
         OwnLabel titleVelVectors = new OwnLabel(I18n.msg("gui.velvec"), skin, "header");
@@ -1865,7 +1919,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         velVectors.add(velVectorsTooltip).left().padBottom(pad10);
 
         // Add to content
-        addContentGroup(contentPerformance, titleVelVectors, velVectors);
+        addContentGroup(contentPerformanceTable, titleVelVectors, velVectors);
 
         /*
          * ==== CONTROLS ====
@@ -3484,7 +3538,14 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         var prevDynRes = settings.graphics.dynamicResolution;
         settings.graphics.dynamicResolution = !settings.runtime.openXr && dynamicResolution.isChecked();
         if (prevDynRes != settings.graphics.dynamicResolution) {
-            GaiaSky.postRunnable(() -> GaiaSky.instance.resetDynamicResolution());
+            // Do this before the settings are persisted below, so the level and the scale are saved
+            // consistently. The buffer rebuild is posted internally.
+            if (settings.graphics.dynamicResolution) {
+                // Enabling: start from the native scale. resetDynamicResolution() would switch it off.
+                GaiaSky.instance.resetDynamicResolutionLevel();
+            } else {
+                GaiaSky.instance.resetDynamicResolution();
+            }
         }
 
         // SVT cache size
@@ -3509,6 +3570,24 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
             if (settings.graphics.backBufferScale != backBufferScale.getValue()) {
                 GaiaSky.postRunnable(() -> EventManager.publish(Event.BACKBUFFER_SCALE_CMD, backBufferScale, backBufferScale.getValue()));
             }
+        }
+
+        // Low-res buffer settings are read when the buffers are created, so rebuild the screen
+        // post-processors to apply them, the same way dynamic resolution does.
+        var lowRes = settings.scene.renderer.lowResBuffer;
+        boolean lowResChanged = false;
+        if (lowResBufferScale != null) {
+            double newScale = MathUtilsDouble.clamp(lowResBufferScale.getValue(), Constants.LOWRES_BUFFER_SCALE_MIN, Constants.LOWRES_BUFFER_SCALE_MAX);
+            lowResChanged = newScale != lowRes.fboScale;
+            lowRes.fboScale = newScale;
+        }
+        if (lowResBufferMaxHeight != null) {
+            int newMaxHeight = (int) MathUtils.clamp(lowResBufferMaxHeight.getValue(), Constants.LOWRES_BUFFER_MIN_HEIGHT, Constants.LOWRES_BUFFER_MAX_HEIGHT);
+            lowResChanged = lowResChanged || newMaxHeight != lowRes.maxHeight;
+            lowRes.maxHeight = newMaxHeight;
+        }
+        if (lowResChanged) {
+            GaiaSky.postRunnable(() -> GaiaSky.instance.resizeImmediate(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true, true, false, false));
         }
 
         // User Interface

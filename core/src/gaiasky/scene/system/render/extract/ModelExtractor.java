@@ -74,7 +74,8 @@ public class ModelExtractor extends AbstractExtractSystem {
                     addToRender(render, RenderGroup.VOLUME_DEPTH, true);
                 }
                 if (renderText(base, body, sa, label)) {
-                    addToRender(render, RenderGroup.FONT_LABEL);
+                    // Labels to full-res buffer.
+                    addToRender(render, RenderGroup.FONT_LABEL, true);
                 }
 
             } else if (Mapper.tagBillboardGalaxy.has(entity)) {
@@ -87,14 +88,16 @@ public class ModelExtractor extends AbstractExtractSystem {
                 }
 
                 if (renderText(base, body, sa, label)) {
-                    addToRender(render, RenderGroup.FONT_LABEL);
+                    // Labels to full-res buffer.
+                    addToRender(render, RenderGroup.FONT_LABEL, true);
                 }
             } else if (Mapper.tagBillboard.has(entity)) {
                 // Simple billboards.
                 if (body.solidAngleApparent >= sa.thresholdNone) {
                     addToRender(render, RenderGroup.MODEL_DIFFUSE);
                     if (label.renderLabel()) {
-                        addToRender(render, RenderGroup.FONT_LABEL);
+                        // Send labels to full resolution channel always.
+                        addToRender(render, RenderGroup.FONT_LABEL, true);
                     }
                 }
             } else {
@@ -123,7 +126,8 @@ public class ModelExtractor extends AbstractExtractSystem {
                         addToRenderModel(render, model, body);
                     }
                     if (renderText(base, body, sa, label)) {
-                        addToRender(render, RenderGroup.FONT_LABEL);
+                        // Fonts to full-res buffer.
+                        addToRender(render, RenderGroup.FONT_LABEL, true);
                     }
                 }
                 if (!isInRender(render, RenderGroup.FONT_LABEL) && label.forceLabel()) {

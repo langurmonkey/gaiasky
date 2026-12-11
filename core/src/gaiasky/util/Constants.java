@@ -221,6 +221,12 @@ public class Constants {
     public static final int PG_RESOLUTION_MAX = 6000;
     public static final float BACKBUFFER_SCALE_MIN = 0.1f;
     public static final float BACKBUFFER_SCALE_MAX = 8.0f;
+    public static final float LOWRES_BUFFER_SCALE_MIN = 0.1f;
+    public static final float LOWRES_BUFFER_SCALE_MAX = 1.0f;
+    public static final float LOWRES_BUFFER_SCALE_STEP = 0.05f;
+    public static final int LOWRES_BUFFER_MIN_HEIGHT = 100;
+    public static final int LOWRES_BUFFER_MAX_HEIGHT = 4320;
+    public static final float LOWRES_BUFFER_HEIGHT_STEP = 10f;
     public static final float MOTIONBLUR_MIN = 0.0f;
     public static final float MOTIONBLUR_MAX = 2.0f;
     // Max time for VSOP87 algorithms

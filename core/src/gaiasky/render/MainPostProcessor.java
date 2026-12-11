@@ -1190,7 +1190,12 @@ public class MainPostProcessor implements IPostProcessor, IObserver {
                     }
                 }
             });
-            case BACKBUFFER_SCALE_CMD -> updateUpscaleFilters(GaiaSky.settings().postprocess.upscaleFilter, (Float) data[0]);
+            case BACKBUFFER_SCALE_CMD -> {
+                updateUpscaleFilters(GaiaSky.settings().postprocess.upscaleFilter, (Float) data[0]);
+                // The buffers are sized with the scale at creation, so rebuild them. Posted, so the
+                // settings handler has already written the new value when it runs.
+                GaiaSky.postRunnable(() -> GaiaSky.instance.resizeImmediate(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true, true, false, false));
+            }
             case UPSCALE_FILTER_CMD -> {
                 var upscaleFilter = (UpscaleFilter) data[0];
                 updateUpscaleFilters(upscaleFilter, (float) GaiaSky.settings().graphics.backBufferScale);

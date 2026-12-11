@@ -1110,16 +1110,28 @@ public class Settings extends SettingsObject {
         public int[] proceduralGenerationResolution = new int[]{3000, 1500};
 
         /**
-         * Updates the back-buffer resolution array using the current resolution and back-buffer scale setting.
+         * Updates the back-buffer resolution array using the current window size and back-buffer scale setting.
          */
         public void updateBackBufferResolution() {
+            if (Gdx.graphics == null) {
+                return;
+            }
+            updateBackBufferResolution(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        }
+
+        /**
+         * Updates the back-buffer resolution array using the given window size and back-buffer scale setting.
+         *
+         * @param windowWidth  The window width in pixels.
+         * @param windowHeight The window height in pixels.
+         */
+        public void updateBackBufferResolution(int windowWidth,
+                                               int windowHeight) {
             if (backBufferResolution == null) {
                 backBufferResolution = new int[2];
             }
-            if (Gdx.graphics != null && (backBufferResolution[0] <= 0 || backBufferResolution[1] <= 0)) {
-                backBufferResolution[0] = (int) (Gdx.graphics.getWidth() * backBufferScale);
-                backBufferResolution[1] = (int) (Gdx.graphics.getWidth() * backBufferScale);
-            }
+            backBufferResolution[0] = (int) (windowWidth * backBufferScale);
+            backBufferResolution[1] = (int) (windowHeight * backBufferScale);
         }
 
         public void setQuality(String qualityString) {
@@ -1155,6 +1167,7 @@ public class Settings extends SettingsObject {
                 resolution[0] = w;
                 resolution[1] = h;
             }
+            updateBackBufferResolution(w, h);
         }
 
         @Override

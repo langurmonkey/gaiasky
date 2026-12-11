@@ -1155,12 +1155,30 @@ public final class GaiaSky implements ApplicationListener, IObserver {
         }
     }
 
+    /**
+     * Disables dynamic resolution, if active, restores the back-buffer scale and rebuilds the buffers.
+     */
     public void resetDynamicResolution() {
-        if (settings.graphics.dynamicResolution) {
-            settings.graphics.dynamicResolution = false;
+        // Dynamic resolution may already be off in the settings (e.g. the preferences window writes the
+        // flag before posting this), so also check the level to know whether it was actually driving the scale.
+        var wasActive = settings.graphics.dynamicResolution || dynamicResolutionLevel > 0;
+        settings.graphics.dynamicResolution = false;
+        if (wasActive) {
             settings.graphics.backBufferScale = 1f;
-            dynamicResolutionLevel = 0;
-            lastDynamicResolutionChange = 0;
+        }
+        resetDynamicResolutionLevel();
+    }
+
+    /**
+     * Resets the dynamic resolution level to the initial one, keeping dynamic resolution enabled, and
+     * rebuilds the buffers. Call after enabling dynamic resolution or after setting the scale manually.
+     */
+    public void resetDynamicResolutionLevel() {
+        dynamicResolutionLevel = 0;
+        lastDynamicResolutionChange = 0;
+        if (settings.graphics.dynamicResolution) {
+            // Start from the native scale, otherwise the loop starts from whatever was set manually.
+            settings.graphics.backBufferScale = settings.graphics.dynamicResolutionScale[0];
         }
         postRunnable(() -> resizeImmediate(graphics.getWidth(), graphics.getHeight(), true, true, false, false));
     }
@@ -1353,6 +1371,11 @@ public final class GaiaSky implements ApplicationListener, IObserver {
 
             settings.graphics.resolution[0] = width;
             settings.graphics.resolution[1] = height;
+
+            // Keep the back-buffer resolution in sync. In XR it is driven by the XR system.
+            if (!settings.runtime.openXr) {
+                settings.graphics.updateBackBufferResolution(width, height);
+            }
         }
     }
 
