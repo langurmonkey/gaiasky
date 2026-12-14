@@ -451,7 +451,7 @@ public class MainGui extends AbstractGui {
                 ? new ProceduralVolumeGalaxyWindow(focus, scene, stage, skin)
                 : new ProceduralVolumeGalaxyWindow(name, morphology, scene, stage, skin);
         window.setName(GALAXY_VOL_WINDOW_NAME);
-        window.show(stage);
+        window.show(stage, 60f, 60f);
     }
 
     private void showBillboardGenWindow(FocusView focus) {
@@ -463,7 +463,7 @@ public class MainGui extends AbstractGui {
         }
         var window = new ProceduralBillboardGalaxyWindow(focus, scene, stage, skin);
         window.setName(GALAXY_BB_WINDOW_NAME);
-        window.show(stage);
+        window.show(stage, 60f, 60f);
     }
 
     @Override
