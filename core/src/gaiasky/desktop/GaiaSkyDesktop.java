@@ -56,24 +56,16 @@ public class GaiaSkyDesktop {
      * Remember to keep this in sync with attribute <code>minJavaVersion</code> in <code>core/build.gradle</code>.
      **/
     private static final int MIN_JAVA_VERSION = 21;
+    
     /**
-     * Preferred major OpenGL version for all systems.
+     * Highest OpenGL version Gaia Sky itself makes use of (compute shaders, tessellation).
      **/
-    private static final int PREFERRED_OPENGL_MAJOR = 4;
+    private static final int[] MAX_OPENGL = {4, 3};
     /**
-     * Preferred minor OpenGL version on Windows and Linux. Enables the compute-shader paths, tessellation,
-     * and other goodies.
+     * Highest OpenGL version macOS supports. GLFW creates its context through NSOpenGL there, so asking
+     * for more prevents the app from starting, regardless of the driver or translation layer in use.
      **/
-    private static final int PREFERRED_OPENGL_MINOR = 3;
-    /**
-     * Highest minor OpenGL version macOS supports.
-     **/
-    private static final int MACOS_OPENGL_MINOR = 1;
-    /**
-     * OpenGL versions Gaia Sky knows how to run on, in descending order of preference. In VR mode the
-     * context is picked from this ladder, constrained to the range the OpenXR runtime reports.
-     **/
-    private static final int[][] OPENGL_LADDER = {{4, 6}, {4, 5}, {4, 3}, {4, 1}, {3, 3}};
+    private static final int[] MACOS_OPENGL = {4, 1};
     /**
      * Minimum required OpenGL major version for Gaia Sky to run. Used in safe mode.
      **/
@@ -86,6 +78,10 @@ public class GaiaSkyDesktop {
      * OpenGL version string in safe mode.
      **/
     private static final String SAFE_OPENGL = SAFE_OPENGL_MAJOR + "." + SAFE_OPENGL_MINOR;
+    /**
+     * OpenGL versions Gaia Sky knows how to run on, in descending order of preference.
+     **/
+    private static final int[][] OPENGL_LADDER = {{4, 6}, {4, 5}, {4, 3}, {4, 1}, {SAFE_OPENGL_MAJOR, SAFE_OPENGL_MINOR}};
 
     /**
      * Minimum GLSL major version. Used in safe mode.
@@ -99,6 +95,7 @@ public class GaiaSkyDesktop {
      * GLSL version string in safe mode.
      **/
     private static final String SAFE_GLSL = SAFE_GLSL_MAJOR + "." + SAFE_GLSL_MINOR;
+
     /**
      * CLI arguments.
      **/
@@ -664,14 +661,29 @@ public class GaiaSkyDesktop {
         } else if (settings.program.safeMode) {
             candidates.add(new int[]{SAFE_OPENGL_MAJOR, SAFE_OPENGL_MINOR});
         } else if (SysUtils.isMac()) {
-            // macOS caps OpenGL at 4.1, so requesting more would prevent the app from starting.
-            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, MACOS_OPENGL_MINOR});
+            candidates.add(MACOS_OPENGL);
         } else {
-            // Windows and Linux: prefer 4.3, but keep 4.1-only hardware working.
-            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, PREFERRED_OPENGL_MINOR});
-            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, MACOS_OPENGL_MINOR});
+            // Windows and Linux: walk the ladder down to the oldest version we support.
+            addLadderCandidates(candidates, new int[]{SAFE_OPENGL_MAJOR, SAFE_OPENGL_MINOR}, MAX_OPENGL);
         }
         return candidates;
+    }
+
+    /**
+     * Adds the entries of {@link #OPENGL_LADDER} that fall inside the given range, highest first.
+     *
+     * @param candidates The list to add the candidates to.
+     * @param min        The lowest version to consider, inclusive.
+     * @param max        The highest version to consider, inclusive.
+     */
+    private static void addLadderCandidates(Array<int[]> candidates,
+                                            int[] min,
+                                            int[] max) {
+        for (int[] version : OPENGL_LADDER) {
+            if (compareVersions(version, min) >= 0 && compareVersions(version, max) <= 0) {
+                candidates.add(version);
+            }
+        }
     }
 
     /**
@@ -694,7 +706,7 @@ public class GaiaSkyDesktop {
             // No runtime, no headset, or no OpenGL support: let the normal OpenXR startup fail later with
             // its own message, and request a version that any GPU we support can provide.
             logger.warn(I18n.msg("startup.opengl.xr.unavailable"));
-            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, MACOS_OPENGL_MINOR});
+            addLadderCandidates(candidates, new int[]{SAFE_OPENGL_MAJOR, SAFE_OPENGL_MINOR}, MAX_OPENGL);
             return;
         }
 
@@ -706,11 +718,7 @@ public class GaiaSkyDesktop {
         }
         logger.debug(I18n.msg("startup.opengl.xr.range", min[0] + "." + min[1], max[0] + "." + max[1]));
 
-        for (int[] version : OPENGL_LADDER) {
-            if (compareVersions(version, min) >= 0 && compareVersions(version, max) <= 0) {
-                candidates.add(version);
-            }
-        }
+        addLadderCandidates(candidates, min, max);
         if (candidates.isEmpty()) {
             // Nothing we know of falls inside the range, so ask for its minimum. Anything below makes the
             // runtime reject the session, and anything above is not guaranteed to exist.
