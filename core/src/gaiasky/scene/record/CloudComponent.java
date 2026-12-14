@@ -577,6 +577,15 @@ public final class CloudComponent extends NamedComponent implements IMaterialPro
         setDiffuse(diffuse);
     }
 
+    /**
+     * Sets the RGBA tint applied to procedurally generated clouds.
+     *
+     * @param color The color, as <code>[r, g, b]</code> or <code>[r, g, b, a]</code>.
+     */
+    public void setColor(double[] color) {
+        this.color = new float[]{(float) color[0], (float) color[1], (float) color[2], color.length > 3 ? (float) color[3] : 1f};
+    }
+
     public void setDiffuse(String diffuse) {
         this.diffuse = GaiaSky.settings().data.dataFile(diffuse);
     }
@@ -623,11 +632,10 @@ public final class CloudComponent extends NamedComponent implements IMaterialPro
                              double bodyRadius) {
         Random rand = new Random(seed);
 
-        // Size
+        // Size: with the diameter-2 model below, size is the world radius of the layer.
         double bodyRadiusKm = bodyRadius * Constants.U_TO_KM;
         double cloudsHeightKm = Math.min(100, bodyRadiusKm * 0.009);
-        // Diameter!
-        setSize((bodyRadiusKm + cloudsHeightKm) * 2.0);
+        setSize(bodyRadiusKm + cloudsHeightKm);
         // Cloud
         setDiffuse("generate");
         // Color
@@ -648,10 +656,10 @@ public final class CloudComponent extends NamedComponent implements IMaterialPro
         setModelType(ModelType.CUBESPHERE);
         // Params
         switch (modelType) {
-            case ICOSPHERE -> setParams(createIcoSphereParameters(7, 1.0, false));
-            case CUBESPHERE -> setParams(createCubeSphereParameters(100, 1.0, false));
-            case OCTAHEDRONSPHERE -> setParams(createOctahedronSphereParameters(7, 1.0, false));
-            default -> setParams(createUVSphereParameters(400, 1.0, false));
+            case ICOSPHERE -> setParams(createIcoSphereParameters(7, 2.0, false));
+            case CUBESPHERE -> setParams(createCubeSphereParameters(100, 2.0, false));
+            case OCTAHEDRONSPHERE -> setParams(createOctahedronSphereParameters(7, 2.0, false));
+            default -> setParams(createUVSphereParameters(400, 2.0, false));
         }
         // Noise
         if (nc != null) {
@@ -665,7 +673,11 @@ public final class CloudComponent extends NamedComponent implements IMaterialPro
     public void copyFrom(CloudComponent other) {
         this.size = other.size;
         this.diffuse = other.diffuse;
+        // Type and params travel together, or the model is built with the wrong generator.
+        this.modelType = other.modelType;
         this.modelParams = other.modelParams;
+        this.volumetric = other.volumetric;
+        this.volumetricThicknessKm = other.volumetricThicknessKm;
         this.diffuseCubemap = other.diffuseCubemap;
         this.diffuseSvt = other.diffuseSvt;
         this.svtParams = other.svtParams;

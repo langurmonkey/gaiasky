@@ -78,7 +78,8 @@ public abstract class AbstractGalaxyGenWindow extends GenericDialog implements I
     protected static final float FULL_WIDTH_BOX = 850f;
     protected static final float HALF_WIDTH_BOX = FULL_WIDTH_BOX / 2f - 12f;
     protected static final float THIRD_WIDTH_BOX = FULL_WIDTH_BOX / 3f - 12f;
-    protected static final float BUTTON_WIDTH = 380f;
+    protected static final float BUTTON_WIDTH = 400f;
+    protected static final float BUTTON_HEIGHT = 80f;
 
     /**
      * Scroll position of the channel list, keyed by {@link #getPersistenceKey()}. Static so that it
@@ -550,8 +551,8 @@ public abstract class AbstractGalaxyGenWindow extends GenericDialog implements I
         // Generate
         var generate = new OwnTextIconButton(I18n.msg("gui.galaxy.generate"), skin, "generate");
         tip(generate, "gui.galaxy.generate");
+        generate.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);
         generate.setColor(ColorUtils.gGreenC);
-        generate.setWidth(BUTTON_WIDTH);
         generate.pad(pad10, pad20, pad10, pad20);
         generate.addListener(new ChangeListener() {
             @Override
