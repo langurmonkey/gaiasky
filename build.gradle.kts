@@ -151,9 +151,10 @@ project(":core") {
         // by the install4j launcher in the deployed packages.
         compileOnly("com.install4j:install4j-runtime:${property("install4jVersion")}")
 
-        implementation("org.lwjgl:lwjgl-openxr:${property("lwjglVersion")}")
         implementation("org.lwjgl:lwjgl-glfw:${property("lwjglVersion")}")
+        implementation("org.lwjgl:lwjgl-openxr:${property("lwjglVersion")}")
         runtimeOnly("org.lwjgl:lwjgl-openxr:${property("lwjglVersion")}:natives-linux")
+        runtimeOnly("org.lwjgl:lwjgl-openxr:${property("lwjglVersion")}:natives-linux-arm64")
         runtimeOnly("org.lwjgl:lwjgl-openxr:${property("lwjglVersion")}:natives-windows")
 
         implementation("com.badlogicgames.gdx:gdx:${property("gdxVersion")}")
