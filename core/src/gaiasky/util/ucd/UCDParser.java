@@ -107,6 +107,8 @@ public class UCDParser {
         RADVEL = new Array<>();
         SIZE = new Array<>();
         TEFF = new Array<>();
+        LOGG = new Array<>();
+        MH = new Array<>();
         VARI_TIMES = new Array<>();
         VARI_MAGS = new Array<>();
         PERIOD = new Array<>();

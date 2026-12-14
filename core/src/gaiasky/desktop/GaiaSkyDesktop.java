@@ -56,7 +56,7 @@ public class GaiaSkyDesktop {
      * Remember to keep this in sync with attribute <code>minJavaVersion</code> in <code>core/build.gradle</code>.
      **/
     private static final int MIN_JAVA_VERSION = 21;
-    
+
     /**
      * Highest OpenGL version Gaia Sky itself makes use of (compute shaders, tessellation).
      **/
