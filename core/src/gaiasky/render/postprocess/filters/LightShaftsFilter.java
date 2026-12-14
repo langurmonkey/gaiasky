@@ -8,22 +8,23 @@
 package gaiasky.render.postprocess.filters;
 
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.math.Vector3;
 import gaiasky.GaiaSky;
 import gaiasky.render.util.ShaderLoader;
 
 /**
- * Marches the light mask towards the light and adds the result to the frame, which turns the
- * partially occluded mask into shafts.
+ * Marches the light masks towards their lights and adds the result to the frame, which turns the
+ * partially occluded masks into shafts. Each light is marched along its own direction, so the
+ * contributes add up as independent scattering does.
  *
  * @see gaiasky.render.postprocess.effects.LightShafts
  */
 public final class LightShaftsFilter extends Filter<LightShaftsFilter> {
-    private final Vector2 lightPos = new Vector2();
-    private final Vector3 lightColor = new Vector3(1f, 1f, 1f);
+    private final float[] lightPositions = new float[LightShaftsMaskFilter.MAX_LIGHTS * 2];
+    private final float[] lightColors = new float[LightShaftsMaskFilter.MAX_LIGHTS * 3];
+    private final float[] lightWeights = new float[LightShaftsMaskFilter.MAX_LIGHTS];
     private Texture maskTexture;
-    private float strength;
+    private int nLights;
+    private float strength = 1f;
     private float density = 1f;
     private float decay = 0.97f;
     private int samples = 32;
@@ -39,16 +40,21 @@ public final class LightShaftsFilter extends Filter<LightShaftsFilter> {
         setParam(Param.Texture1, u_texture1);
     }
 
-    /** Sets the position of the light on screen, in [0,1]. */
-    public void setLightPos(float u, float v) {
-        this.lightPos.set(u, v);
-        setParam(Param.LightPos, this.lightPos);
-    }
-
-    /** Sets the color of the light. */
-    public void setLightColor(float r, float g, float b) {
-        this.lightColor.set(r, g, b);
-        setParam(Param.LightColor, this.lightColor);
+    /**
+     * Sets the lights of the frame: position on screen in [0,1], color, and weight of each one of
+     * them, in the order of the channels of the mask.
+     */
+    public void setLights(int nLights, float[] positions, float[] colors, float[] weights) {
+        this.nLights = Math.min(Math.max(nLights, 0), LightShaftsMaskFilter.MAX_LIGHTS);
+        System.arraycopy(positions, 0, lightPositions, 0, this.nLights * 2);
+        System.arraycopy(colors, 0, lightColors, 0, this.nLights * 3);
+        System.arraycopy(weights, 0, lightWeights, 0, this.nLights);
+        setParam(Param.NLights, this.nLights);
+        if (this.nLights > 0) {
+            setParamv(Param.LightPositions, lightPositions, 0, this.nLights * 2);
+            setParamv(Param.LightColors, lightColors, 0, this.nLights * 3);
+            setParamv(Param.LightWeights, lightWeights, 0, this.nLights);
+        }
     }
 
     /** Sets the strength of the effect. At or below zero the frame is copied through. */
@@ -83,8 +89,12 @@ public final class LightShaftsFilter extends Filter<LightShaftsFilter> {
     public void rebind() {
         setParams(Param.Texture0, u_texture0);
         setParams(Param.Texture1, u_texture1);
-        setParams(Param.LightPos, lightPos);
-        setParams(Param.LightColor, lightColor);
+        setParams(Param.NLights, nLights);
+        if (nLights > 0) {
+            setParamsv(Param.LightPositions, lightPositions, 0, nLights * 2);
+            setParamsv(Param.LightColors, lightColors, 0, nLights * 3);
+            setParamsv(Param.LightWeights, lightWeights, 0, nLights);
+        }
         setParams(Param.Strength, strength);
         setParams(Param.Density, density);
         setParams(Param.Decay, decay);
@@ -106,8 +116,10 @@ public final class LightShaftsFilter extends Filter<LightShaftsFilter> {
         // @formatter:off
         Texture0("u_texture0", 0),
         Texture1("u_texture1", 0),
-        LightPos("u_lightPos", 2),
-        LightColor("u_lightColor", 3),
+        NLights("u_nLights", 0),
+        LightPositions("u_lightPositions", 2),
+        LightColors("u_lightColors", 3),
+        LightWeights("u_lightWeights", 1),
         Strength("u_strength", 0),
         Density("u_density", 0),
         Decay("u_decay", 0),
