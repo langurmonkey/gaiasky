@@ -33,6 +33,7 @@ import gaiasky.util.Settings.ElevationType;
 import gaiasky.util.camera.rec.Camcorder;
 import gaiasky.util.urlprotocol.URLProtocolHandler;
 import gaiasky.util.i18n.I18n;
+import gaiasky.vr.openxr.XrDriver;
 import net.jafama.FastMath;
 import org.lwjgl.system.Configuration;
 import org.yaml.snakeyaml.Yaml;
@@ -56,45 +57,48 @@ public class GaiaSkyDesktop {
      **/
     private static final int MIN_JAVA_VERSION = 21;
     /**
-     * Default major OpenGL version.
+     * Preferred major OpenGL version for all systems.
      **/
-    private static final int DEFAULT_OPENGL_MAJOR = 4;
+    private static final int PREFERRED_OPENGL_MAJOR = 4;
     /**
-     * Default minor OpenGL version.
+     * Preferred minor OpenGL version on Windows and Linux. Enables the compute-shader paths, tessellation,
+     * and other goodies.
      **/
-    private static final int DEFAULT_OPENGL_MINOR = 1;
+    private static final int PREFERRED_OPENGL_MINOR = 3;
     /**
-     * Default minor OpenGL version in VR mode.
+     * Highest minor OpenGL version macOS supports.
      **/
-    private static final int XR_OPENGL_MINOR = 5;
+    private static final int MACOS_OPENGL_MINOR = 1;
     /**
-     * Minimum required OpenGL major version for Gaia Sky to run.
+     * OpenGL versions Gaia Sky knows how to run on, in descending order of preference. In VR mode the
+     * context is picked from this ladder, constrained to the range the OpenXR runtime reports.
      **/
-    private static final int MIN_OPENGL_MAJOR = 3;
+    private static final int[][] OPENGL_LADDER = {{4, 6}, {4, 5}, {4, 3}, {4, 1}, {3, 3}};
     /**
-     * Minimum required OpenGL minor version for Gaia Sky to run.
+     * Minimum required OpenGL major version for Gaia Sky to run. Used in safe mode.
      **/
-    private static final int MIN_OPENGL_MINOR = 3;
+    private static final int SAFE_OPENGL_MAJOR = 3;
     /**
-     * Minimum required OpenGL version string.
+     * Minimum required OpenGL minor version for Gaia Sky to run. Used in safe mode.
      **/
-    private static final String MIN_OPENGL = MIN_OPENGL_MAJOR + "." + MIN_OPENGL_MINOR;
+    private static final int SAFE_OPENGL_MINOR = 3;
     /**
-     * Minimum GLSL major version.
+     * OpenGL version string in safe mode.
      **/
-    private static final int MIN_GLSL_MAJOR = 3;
+    private static final String SAFE_OPENGL = SAFE_OPENGL_MAJOR + "." + SAFE_OPENGL_MINOR;
+
     /**
-     * Minimum GLSL minor version.
+     * Minimum GLSL major version. Used in safe mode.
      **/
-    private static final int MIN_GLSL_MINOR = 3;
+    private static final int SAFE_GLSL_MAJOR = 3;
     /**
-     * Minimum GLSL version string.
+     * Minimum GLSL minor version. Used in safe mode.
      **/
-    private static final String MIN_GLSL = MIN_GLSL_MAJOR + "." + MIN_GLSL_MINOR;
+    private static final int SAFE_GLSL_MINOR = 3;
     /**
-     * Whether the REST server is enabled or not.
+     * GLSL version string in safe mode.
      **/
-    private static boolean REST_ENABLED;
+    private static final String SAFE_GLSL = SAFE_GLSL_MAJOR + "." + SAFE_GLSL_MINOR;
     /**
      * CLI arguments.
      **/
@@ -299,12 +303,9 @@ public class GaiaSkyDesktop {
      * the default configuration file of this release
      * to determine whether the config file must be overwritten.
      *
-     * @return True if the configuration file has been initialized or
-     * overwritten with the default one, false otherwise.
-     *
      * @throws IOException If the file fails to be written successfully.
      */
-    private static boolean initConfigFile(boolean vr) throws IOException {
+    private static void initConfigFile(boolean vr) throws IOException {
         // Use user folder
         Path userFolderConfFile = SysUtils.getConfigDir().resolve(SettingsManager.getConfigFileName(vr));
 
@@ -369,8 +370,6 @@ public class GaiaSkyDesktop {
         }
         String props = userFolderConfFile.toAbsolutePath().toString();
         System.setProperty("properties.file", props);
-
-        return overwrite || !userConfExists;
     }
 
     /**
@@ -545,9 +544,7 @@ public class GaiaSkyDesktop {
                 cfg.setWindowIcon(FileType.Internal, "icon/gs_round_256.png");
             }
         }
-        // OpenXR requires OpenGL 4.5.
-        int minor = cliArgs.vr ? XR_OPENGL_MINOR : DEFAULT_OPENGL_MINOR;
-        cfg.setOpenGLEmulation(GLEmulation.GL30, DEFAULT_OPENGL_MAJOR, minor);
+        // The OpenGL version is chosen in runGaiaSky(), which may try more than one.
         // Disable logical DPI modes (macOS, Windows).
         cfg.setHdpiMode(cliArgs.hdpiMode);
         // Headless mode.
@@ -562,7 +559,7 @@ public class GaiaSkyDesktop {
         // Launch app.
         try {
             if (settings.program.safeMode) {
-                setSafeMode(cfg);
+                setSafeMode();
             }
             consoleLogger.unsubscribe();
 
@@ -621,15 +618,170 @@ public class GaiaSkyDesktop {
     }
 
     private void runGaiaSky(Lwjgl3ApplicationConfiguration cfg) {
-        gs = new GaiaSky(cliArgs, settings);
-        new Lwjgl3Application(gs, cfg);
+        // The window, and with it the OpenGL context, is created in the Lwjgl3Application constructor.
+        // If the driver cannot provide the requested version, that constructor throws, so we try the
+        // next candidate in the list.
+        Array<int[]> candidates = getOpenGlCandidates();
+        for (int i = 0; i < candidates.size; i++) {
+            int[] version = candidates.get(i);
+            String versionString = version[0] + "." + version[1];
+            cfg.setOpenGLEmulation(GLEmulation.GL30, version[0], version[1]);
+            logger.debug(I18n.msg("startup.opengl.request", versionString));
+            try {
+                gs = new GaiaSky(cliArgs, settings);
+                new Lwjgl3Application(gs, cfg);
+                // The application loop returns when the window is closed, so we are done.
+                return;
+            } catch (RuntimeException e) {
+                if (!isContextCreationFailure(e) || i == candidates.size - 1) {
+                    throw e;
+                }
+                int[] next = candidates.get(i + 1);
+                logger.warn(I18n.msg("startup.opengl.fallback", versionString, next[0] + "." + next[1]));
+            }
+        }
     }
 
-    private void setSafeMode(Lwjgl3ApplicationConfiguration cfg) {
-        logger.info(I18n.msg("startup.safe.enable", MIN_OPENGL, MIN_GLSL));
+    /**
+     * Builds the list of OpenGL versions to try, in order of preference. The actual capabilities of the
+     * resulting context are queried later on (see {@link SysUtils#isComputeShaderSupported()}), so
+     * features that need a higher version than the one requested are enabled only when they are really
+     * available.
+     *
+     * @return The OpenGL versions to try, as <code>{major, minor}</code> pairs.
+     */
+    private Array<int[]> getOpenGlCandidates() {
+        Array<int[]> candidates = new Array<>();
+
+        // A version forced in the command line wins over everything else.
+        int[] forced = parseOpenGlVersion(cliArgs.openglVersion);
+        if (forced != null) {
+            candidates.add(forced);
+            return candidates;
+        }
+        if (cliArgs.vr) {
+            addXrCandidates(candidates);
+        } else if (settings.program.safeMode) {
+            candidates.add(new int[]{SAFE_OPENGL_MAJOR, SAFE_OPENGL_MINOR});
+        } else if (SysUtils.isMac()) {
+            // macOS caps OpenGL at 4.1, so requesting more would prevent the app from starting.
+            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, MACOS_OPENGL_MINOR});
+        } else {
+            // Windows and Linux: prefer 4.3, but keep 4.1-only hardware working.
+            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, PREFERRED_OPENGL_MINOR});
+            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, MACOS_OPENGL_MINOR});
+        }
+        return candidates;
+    }
+
+    /**
+     * Builds the OpenGL versions to try in VR mode. The OpenXR runtime reports
+     * the minimum and maximum OpenGL versions it supports. So the ladder is clipped to that range
+     * instead of assuming a fixed version.
+     *
+     * @param candidates The list to add the candidates to.
+     */
+    private void addXrCandidates(Array<int[]> candidates) {
+        int[] range;
+        try {
+            range = XrDriver.queryOpenGlVersionRange();
+        } catch (Throwable t) {
+            // The OpenXR loader itself may be missing or broken. createVR() reports that properly later,
+            // so here we just fall back to a version every supported GPU can provide.
+            range = null;
+        }
+        if (range == null) {
+            // No runtime, no headset, or no OpenGL support: let the normal OpenXR startup fail later with
+            // its own message, and request a version that any GPU we support can provide.
+            logger.warn(I18n.msg("startup.opengl.xr.unavailable"));
+            candidates.add(new int[]{PREFERRED_OPENGL_MAJOR, MACOS_OPENGL_MINOR});
+            return;
+        }
+
+        int[] min = {range[0], range[1]};
+        int[] max = {range[2], range[3]};
+        // Be defensive, some runtimes report an empty or inverted range.
+        if (compareVersions(max, min) < 0) {
+            max = min;
+        }
+        logger.debug(I18n.msg("startup.opengl.xr.range", min[0] + "." + min[1], max[0] + "." + max[1]));
+
+        for (int[] version : OPENGL_LADDER) {
+            if (compareVersions(version, min) >= 0 && compareVersions(version, max) <= 0) {
+                candidates.add(version);
+            }
+        }
+        if (candidates.isEmpty()) {
+            // Nothing we know of falls inside the range, so ask for its minimum. Anything below makes the
+            // runtime reject the session, and anything above is not guaranteed to exist.
+            candidates.add(min);
+        }
+    }
+
+    /**
+     * Compares two <code>{major, minor}</code> OpenGL versions.
+     *
+     * @param a The first version.
+     * @param b The second version.
+     *
+     * @return A negative number if <code>a</code> is lower than <code>b</code>, a positive number if it is
+     * higher, and 0 if they are equal.
+     */
+    private static int compareVersions(int[] a,
+                                       int[] b) {
+        if (a[0] != b[0]) {
+            return Integer.compare(a[0], b[0]);
+        }
+        return Integer.compare(a[1], b[1]);
+    }
+
+    /**
+     * Parses an OpenGL version in the <code>major.minor</code> form.
+     *
+     * @param version The version string, or null.
+     *
+     * @return The version as a <code>{major, minor}</code> pair, or null if the string is null or invalid.
+     */
+    private static int[] parseOpenGlVersion(String version) {
+        if (version == null || version.isBlank()) {
+            return null;
+        }
+        String[] parts = version.trim().split("\\.");
+        if (parts.length != 2) {
+            logger.warn(I18n.msg("startup.opengl.invalid", version));
+            return null;
+        }
+        try {
+            return new int[]{Integer.parseInt(parts[0]), Integer.parseInt(parts[1])};
+        } catch (NumberFormatException e) {
+            logger.warn(I18n.msg("startup.opengl.invalid", version));
+            return null;
+        }
+    }
+
+    /**
+     * Returns whether the given exception was caused by the creation of the GLFW window (and therefore
+     * of the OpenGL context) failing, which is what happens when the driver does not provide the
+     * requested OpenGL version.
+     *
+     * @param t The exception.
+     *
+     * @return True if the window creation failed.
+     */
+    private static boolean isContextCreationFailure(Throwable t) {
+        for (Throwable cause = t; cause != null; cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (message != null && message.contains("Couldn't create window")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void setSafeMode() {
+        logger.info(I18n.msg("startup.safe.enable", SAFE_OPENGL, SAFE_GLSL));
         settings.scene.renderer.elevation.type = ElevationType.NONE;
         settings.program.safeMode = true;
-        cfg.setOpenGLEmulation(GLEmulation.GL30, MIN_OPENGL_MAJOR, MIN_OPENGL_MINOR);
     }
 
     private void showDialogOGL(Exception ex,
@@ -697,12 +849,16 @@ public class GaiaSkyDesktop {
         public boolean headless;
 
         @Parameter(names = {
-                "--safe-mode"}, description = "Activate safe graphics mode. This forces the creation of an OpenGL 3.2 context, and disables float buffers and tessellation.", order = 12)
+                "--safe-mode"}, description = "Activate safe graphics mode. This forces the creation of an OpenGL 3.3 context, and disables float buffers and tessellation.", order = 12)
         public boolean safeMode;
 
         @Parameter(names = {
                 "--no-safe-mode"}, description = "Force deactivation of safe graphics mode. Warning: this bypasses internal checks and may break things! Useful to get rid of safe graphics mode in the settings.", order = 13)
         public boolean noSafeMode;
+
+        @Parameter(names = {
+                "--opengl-version"}, description = "Force the OpenGL version to request, in the 'major.minor' form (e.g. '4.1'). By default, Gaia Sky prefers OpenGL 4.3 on Windows and Linux, falls back to 4.1 if it is not available, and requests 4.1 on macOS. Use this to pin a specific version when the driver misreports its capabilities.", order = 15)
+        public String openglVersion;
 
         @Parameter(names = {"--hdpi-mode"}, description =
                 "The HDPI mode to use. Defines how HiDPI monitors are handled. Operating systems may have a per-monitor HiDPI scale setting. The operating system " +

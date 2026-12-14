@@ -216,8 +216,101 @@ public class XrDriver implements Disposable {
                 .minApiVersionSupported(0)
                 .maxApiVersionSupported(0);
 
-        xrGetOpenGLGraphicsRequirementsKHR(xrInstance, systemId, graphicsRequirements);
+        check(xrGetOpenGLGraphicsRequirementsKHR(xrInstance, systemId, graphicsRequirements));
         return graphicsRequirements;
+    }
+
+    /**
+     * Queries the OpenGL version range supported by the active OpenXR runtime, without creating a session
+     * or needing an OpenGL context. The OpenXR loader does not require a graphics context to create an
+     * instance, so this can be called before the window (and with it the OpenGL context) is created, and
+     * the result used to request a context the runtime will actually accept.
+     *
+     * @return <code>{minMajor, minMinor, maxMajor, maxMinor}</code>, or null if the runtime is not
+     * available, does not support OpenGL, or no headset is present.
+     */
+    public static int[] queryOpenGlVersionRange() {
+        try (MemoryStack stack = stackPush()) {
+            // XR_KHR_opengl_enable must be enabled at instance creation to be able to ask for the
+            // OpenGL requirements, so check that the runtime exposes it first.
+            IntBuffer pi = stack.mallocInt(1);
+            if (xrEnumerateInstanceExtensionProperties((ByteBuffer) null, pi, null) != XR_SUCCESS) {
+                logger.warn(I18n.msg("vr.init.fail"));
+                return null;
+            }
+            int numExtensions = pi.get(0);
+            XrExtensionProperties.Buffer properties = XrHelper.prepareExtensionProperties(stack, numExtensions);
+            if (xrEnumerateInstanceExtensionProperties((ByteBuffer) null, pi, properties) != XR_SUCCESS) {
+                return null;
+            }
+            boolean hasOpenGl = false;
+            for (int i = 0; i < numExtensions; i++) {
+                if (XR_KHR_OPENGL_ENABLE_EXTENSION_NAME.equals(properties.get(i).extensionNameString())) {
+                    hasOpenGl = true;
+                    break;
+                }
+            }
+            if (!hasOpenGl) {
+                logger.warn(I18n.msg("vr.init.fail"));
+                return null;
+            }
+
+            XrInstanceCreateInfo createInfo = XrInstanceCreateInfo.malloc(stack)
+                    .type$Default()
+                    .next(NULL)
+                    .createFlags(0)
+                    .applicationInfo(XrApplicationInfo.calloc(stack)
+                                             .applicationName(stack.UTF8("Gaia Sky"))
+                                             .applicationVersion(0)
+                                             .engineName(stack.UTF8("Gaia Sky"))
+                                             .engineVersion(0)
+                                             .apiVersion(XR_API_VERSION_1_0))
+                    .enabledApiLayerNames(null)
+                    .enabledExtensionNames(stack.pointers(stack.UTF8(XR_KHR_OPENGL_ENABLE_EXTENSION_NAME)));
+
+            PointerBuffer pp = stack.mallocPointer(1);
+            if (xrCreateInstance(createInfo, pp) != XR_SUCCESS) {
+                logger.warn(I18n.msg("vr.init.fail"));
+                return null;
+            }
+
+            XrInstance instance = new XrInstance(pp.get(0), createInfo);
+            try {
+                LongBuffer pl = stack.longs(0);
+                if (xrGetSystem(instance, XrSystemGetInfo.malloc(stack)
+                                                 .type$Default()
+                                                 .next(NULL)
+                                                 .formFactor(XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY), pl) != XR_SUCCESS) {
+                    // Typically XR_ERROR_FORM_FACTOR_UNAVAILABLE, no headset connected.
+                    logger.debug("OpenXR: no HMD system available while querying the OpenGL version range.");
+                    return null;
+                }
+                long system = pl.get(0);
+                if (system == 0) {
+                    return null;
+                }
+
+                XrGraphicsRequirementsOpenGLKHR requirements = XrGraphicsRequirementsOpenGLKHR.malloc(stack)
+                        .type$Default()
+                        .next(NULL)
+                        .minApiVersionSupported(0)
+                        .maxApiVersionSupported(0);
+                if (xrGetOpenGLGraphicsRequirementsKHR(instance, system, requirements) != XR_SUCCESS) {
+                    logger.debug("OpenXR: the runtime did not report its OpenGL graphics requirements.");
+                    return null;
+                }
+
+                return new int[]{
+                        XR_VERSION_MAJOR(requirements.minApiVersionSupported()),
+                        XR_VERSION_MINOR(requirements.minApiVersionSupported()),
+                        XR_VERSION_MAJOR(requirements.maxApiVersionSupported()),
+                        XR_VERSION_MINOR(requirements.maxApiVersionSupported())
+                };
+            } finally {
+                // The real instance is created later, when Gaia Sky boots. Keep this one short-lived.
+                xrDestroyInstance(instance);
+            }
+        }
     }
 
     public void checkOpenGL() {
@@ -245,7 +338,7 @@ public class XrDriver implements Disposable {
             }
 
             if (actualMajorVersion > maxMajorVersion || (actualMajorVersion == maxMajorVersion && actualMinorVersion > maxMinorVersion)) {
-                throw new IllegalStateException("The OpenXR runtime supports only OpenGL " + maxMajorVersion + "." + minMajorVersion
+                throw new IllegalStateException("The OpenXR runtime supports only OpenGL " + maxMajorVersion + "." + maxMinorVersion
                                                         + " and earlier, but we got OpenGL "
                                                         + actualMajorVersion + "." + actualMinorVersion);
             }
