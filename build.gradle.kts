@@ -147,7 +147,7 @@ project(":core") {
         // Helper to get extra properties
         fun property(name: String): String = project.extra.get(name) as String
 
-        compileOnly("com.badlogicgames.gdx:gdx-tools:${property("gdxVersion")}")
+        implementation("com.badlogicgames.gdx:gdx-tools:${property("gdxVersion")}")
         // install4j runtime API. Compile-only: the runtime classes are provided
         // by the install4j launcher in the deployed packages.
         compileOnly("com.install4j:install4j-runtime:${property("install4jVersion")}")

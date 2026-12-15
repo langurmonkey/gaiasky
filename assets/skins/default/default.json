@@ -414,6 +414,15 @@
     "generate": {
       "imageUp": "icon-process"
     },
+    "firefox": {
+      "imageUp": "icon-firefox"
+    },
+    "properties": {
+      "imageUp": "icon-properties"
+    },
+    "archive": {
+      "imageUp": "icon-archive"
+    },
     "quit": {
       "down": "default-round-down",
       "up": "default-round",
