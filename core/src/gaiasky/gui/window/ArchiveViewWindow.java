@@ -214,8 +214,8 @@ public class ArchiveViewWindow extends GenericDialog {
                 String[] tokens = row.split(",");
                 int i = 0;
                 for (String token : tokens) {
-                    token = token.trim();
-                    tokens[i] = trim(token, "\"");
+                    String trim = token.trim();
+                    tokens[i] = trim(trim, "\"");
                     i++;
                 }
 
@@ -277,11 +277,11 @@ public class ArchiveViewWindow extends GenericDialog {
                 links.space(pad);
 
                 if (hip)
-                    links.addActor(new Link(I18n.msg("gui.data.json"), skin, GaiaSky.settings().program.url.getUrlHipJsonSource() + st.getHip()));
+                    links.addActor(new Link(I18n.msg("gui.data.json") + " ↗", skin, GaiaSky.settings().program.url.getUrlHipJsonSource() + st.getHip()));
                 else {
-                    links.addActor(new Link(I18n.msg("gui.data.json"), skin, GaiaSky.settings().program.url.getUrlGaiaJsonSource() + st.getId()));
+                    links.addActor(new Link(I18n.msg("gui.data.json") + " ↗", skin, GaiaSky.settings().program.url.getUrlGaiaJsonSource() + st.getId()));
                     links.addActor(new OwnLabel("|", skin));
-                    links.addActor(new Link(I18n.msg("gui.data.archive"), skin, GaiaSky.settings().program.url.getUrlGaiaWebSource() + st.getId()));
+                    links.addActor(new Link(I18n.msg("gui.data.archive") + " ↗", skin, GaiaSky.settings().program.url.getUrlGaiaWebSource() + st.getId()));
                 }
 
                 table.add(links).colspan(2).padTop(pad * 2).padBottom(pad * 2);
