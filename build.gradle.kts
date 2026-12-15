@@ -171,7 +171,9 @@ project(":core") {
         compileOnly("org.jetbrains:annotations:${property("annotationsVersion")}")
         implementation("com.badlogicgames.ashley:ashley:${property("ashleyVersion")}")
         implementation("uk.ac.starlink:stil:${property("stilVersion")}")
-        implementation("uk.ac.starlink:jsamp:${property("jsampVersion")}")
+        implementation("uk.ac.starlink:jsamp:${property("jsampVersion")}") {
+            exclude(group = "xmlrpc", module = "xmlrpc")
+        }
         implementation("commons-io:commons-io:${property("commonsioVersion")}")
         implementation("org.jcommander:jcommander:${property("jcommanderVersion")}")
         implementation("net.jafama:jafama:${property("jafamaVersion")}")
