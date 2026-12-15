@@ -43,38 +43,39 @@ allprojects {
     }
 }
 
-// Fetch git info method.
-fun fetchGitInfo(cmd: List<String>): String? {
-    return try {
-        // Handle Windows shell requirement if necessary
-        var finalCmd = cmd
-        if (System.getProperty("os.name").lowercase().contains("windows")) {
-            finalCmd = listOf("cmd", "/c") + cmd
+// Git info through a value source: config-cache safe, and it never runs before the value is needed.
+abstract class GitInfoValueSource : ValueSource<String, GitInfoValueSource.Params> {
+    interface Params : ValueSourceParameters {
+        val args: ListProperty<String>
+        val workingDir: DirectoryProperty
+    }
+
+    override fun obtain(): String {
+        return try {
+            var cmd = listOf("git") + parameters.args.get()
+            if (System.getProperty("os.name").lowercase().contains("windows")) {
+                cmd = listOf("cmd", "/c") + cmd
+            }
+            val proc = ProcessBuilder(cmd).directory(parameters.workingDir.get().asFile).start()
+            val output = proc.inputStream.bufferedReader().use { it.readText().trim() }
+            if (proc.waitFor(5, TimeUnit.SECONDS) && proc.exitValue() == 0) output else ""
+        } catch (e: Exception) {
+            // No git, or no repository: the caller falls back to its default.
+            ""
         }
-
-        val pb = ProcessBuilder(finalCmd)
-        pb.directory(rootDir)
-        val proc = pb.start()
-
-        // Use text.trim() but handle empty streams gracefully
-        val output = proc.inputStream.bufferedReader().use { it.readText().trim() }
-        val exited = proc.waitFor(5, TimeUnit.SECONDS)
-
-        if (exited && proc.exitValue() == 0) output else null
-    } catch (e: Exception) {
-        // Only shows if the command itself can't start
-        println("DEBUG: Native Process failed: ${e.message}")
-        null
     }
 }
 
-val gitTag = fetchGitInfo(
-    listOf("git", "describe", "--abbrev=0", "--tags", "HEAD")
-) ?: "unknown"
+fun gitInfo(vararg args: String): Provider<String> {
+    return providers.of(GitInfoValueSource::class.java) {
+        parameters.args.set(args.toList())
+        parameters.workingDir.set(rootDir)
+    }
+}
 
-val gitRev = fetchGitInfo(
-    listOf("git", "rev-parse", "--short", "HEAD")
-) ?: "???"
+val gitTag = gitInfo("describe", "--abbrev=0", "--tags", "HEAD").map { it.ifEmpty { "unknown" } }.get()
+
+val gitRev = gitInfo("rev-parse", "--short", "HEAD").map { it.ifEmpty { "???" } }.get()
 
 project(":core") {
     apply(plugin = "java-library")
