@@ -315,8 +315,8 @@ public class SettingsMorph {
         program.update.lastVersion = "";
         program.url = new UrlSettings();
         program.url.versionCheck = escapeURL(str("program.url.versioncheck", p));
-        program.url.dataMirrors = new String[]{escapeURL(str("program.url.data.mirror", p))};
-        program.url.dataDescriptors = new String[]{escapeURL(str("program.url.data.descriptor", p))};
+        // The data descriptor names are not migrated: they always use the defaults.
+        program.url.setDataMirrors(new String[]{escapeURL(str("program.url.data.mirror", p))});
         s.program = program;
 
         // Controls

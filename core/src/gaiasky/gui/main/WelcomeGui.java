@@ -54,9 +54,11 @@ import net.jafama.FastMath;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -99,6 +101,11 @@ public class WelcomeGui extends AbstractGui {
                       boolean skipWelcome,
                       XrLoadStatus vrStatus) {
         super(graphics, unitsPerPixel);
+
+        // Set global repeat rate in Gaia Sky.
+        TextField.keyRepeatInitialTime = 0.25f;
+        TextField.keyRepeatTime = 0.025f;
+
         this.skin = skin;
         this.skipWelcome = skipWelcome;
         this.vrStatus = vrStatus;
@@ -171,45 +178,35 @@ public class WelcomeGui extends AbstractGui {
 
             // Test mirrors in order and select the first working one.
             testMirrorConnectionChain(0,
-                                      this::continueWelcomeGui02,
+                                      this::continueWelcomeGui03,
                                       this::connectionError);
 
         }
     }
 
-    private void checkDataMirror(){
-        // If no data mirror was selected, choose first.
-        if (GaiaSky.settings().program.url.currentMirror == null) {
-            GaiaSky.settings().program.url.currentMirror = GaiaSky.settings().program.url.dataMirrors[0];
+    private void checkDataMirror() {
+        // If no data mirror was selected, choose the first one and its default descriptor.
+        var url = GaiaSky.settings().program.url;
+        if (url.currentMirror == null) {
+            if (url.dataMirrors == null || url.dataMirrors.length == 0) {
+                url.setDataMirrors(null);
+            }
+            url.currentMirror = url.dataMirrors[0];
         }
-    }
-    private void checkDescriptorMirror() {
-        // If no descriptor mirror was selected, choose first.
-        if (GaiaSky.settings().program.url.currentDescriptor == null) {
-            GaiaSky.settings().program.url.currentDescriptor = GaiaSky.settings().program.url.dataDescriptors[0];
+        if (url.currentDescriptor == null) {
+            url.currentDescriptor = url.currentMirror + url.getDataDescriptorNames()[0];
         }
     }
 
     /**
-     * Tests and selects the best data descriptor mirror, or displays an error if no mirror could be contacted.
-     * If successful, proceeds with {@link #continueWelcomeGui03()}.
-     */
-    private void continueWelcomeGui02() {
-        checkDataMirror();
-        // Select working data descriptor mirror, in order.
-        testDataDescMirrorConnectionChain(0,
-                                          this::continueWelcomeGui03,
-                                          this::connectionError);
-    }
-
-    /**
-     * Once the mirrors have been selected, we proceed with downloading the data descriptor and building the UI.
+     * The mirror has been selected, so we proceed with downloading the data descriptor and building the UI.
      */
     private void continueWelcomeGui03() {
-        checkDescriptorMirror();
+        checkDataMirror();
         // Fetch descriptor file.
-        dataDescriptor = Gdx.files.absolute(SysUtils.getDataTempDir(GaiaSky.settings().data.location) + "/gaiasky-data.json.gz");
-        DownloadHelper.downloadFile(GaiaSky.settings().program.url.getCurrentDataDescriptor(),
+        var descriptorUrl = GaiaSky.settings().program.url.getCurrentDataDescriptor();
+        dataDescriptor = Gdx.files.absolute(SysUtils.getDataTempDir(GaiaSky.settings().data.location) + "/" + descriptorUrl.substring(descriptorUrl.lastIndexOf('/') + 1));
+        DownloadHelper.downloadFile(descriptorUrl,
                                     dataDescriptor,
                                     GaiaSky.settings().program.offlineMode,
                                     null,
@@ -274,7 +271,6 @@ public class WelcomeGui extends AbstractGui {
                 }
                 EventManager.publish(Event.POST_POPUP_NOTIFICATION, this, title, 10f);
                 checkDataMirror();
-                checkDescriptorMirror();
                 buildWelcomeUI();
             });
         } else {
@@ -284,42 +280,42 @@ public class WelcomeGui extends AbstractGui {
         }
     }
 
+    /**
+     * Tests the data mirrors in order, looking for a reachable repository with a data descriptor,
+     * and selects the first one that has both. If successful, proceeds with
+     * {@link #continueWelcomeGui03()}.
+     */
     private void testMirrorConnectionChain(int index, Runnable success, Runnable fail) {
-        var mirrors = GaiaSky.settings().program.url.dataMirrors;
-        var n = mirrors.length;
-        DownloadHelper.testConnection(mirrors[index] + "index.html",
-                                      (url) -> {
-                                          logger.info("Selected data mirror: " + url);
-                                          GaiaSky.settings().program.url.currentMirror = mirrors[index];
-                                          success.run();
-                                      },
-                                      () -> {
-                                          // Fail, try next.
-                                          if (index + 1 < n) {
-                                              testMirrorConnectionChain(index + 1, success, fail);
-                                          } else {
-                                              fail.run();
-                                          }
-                                      });
-    }
+        var url = GaiaSky.settings().program.url;
+        var mirrors = url.dataMirrors;
+        if (mirrors == null || index >= mirrors.length) {
+            fail.run();
+            return;
+        }
+        var mirror = mirrors[index];
+        // First the repository itself, then the data descriptor inside it.
+        var groups = new ArrayList<List<String>>();
+        if (!mirror.startsWith("file://")) {
+            groups.add(List.of(mirror + "index.html"));
+        }
+        var descriptors = new ArrayList<String>();
+        for (var name : url.getDataDescriptorNames()) {
+            descriptors.add(mirror + name);
+        }
+        groups.add(descriptors);
 
-    private void testDataDescMirrorConnectionChain(int index, Runnable success, Runnable fail) {
-        var mirrors = GaiaSky.settings().program.url.dataDescriptors;
-        var n = mirrors.length;
-        DownloadHelper.testConnection(mirrors[index],
-                                      (url) -> {
-                                          logger.info("Selected data descriptor mirror: " + url);
-                                          GaiaSky.settings().program.url.currentDescriptor = mirrors[index];
-                                          success.run();
-                                      },
-                                      () -> {
-                                          // Fail, try next.
-                                          if (index + 1 < n) {
-                                              testDataDescMirrorConnectionChain(index + 1, success, fail);
-                                          } else {
-                                              fail.run();
-                                          }
-                                      });
+        DownloadHelper.testConnectionChain(groups,
+                                           null,
+                                           descriptorUrl -> {
+                                               logger.info("Selected data mirror: " + mirror);
+                                               url.currentMirror = mirror;
+                                               url.currentDescriptor = descriptorUrl;
+                                               success.run();
+                                           },
+                                           () -> {
+                                               // Fail, try next.
+                                               testMirrorConnectionChain(index + 1, success, fail);
+                                           });
     }
 
     private void buildWaitingUI() {

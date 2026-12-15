@@ -3554,12 +3554,56 @@ public class Settings extends SettingsObject {
 
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class UrlSettings extends SettingsObject {
+            /** Default data mirror. */
+            public static final String DEFAULT_DATA_MIRROR = "https://gaia.ari.uni-heidelberg.de/gaiasky/files/repository/";
+            /** Default data descriptor file names, tried in order inside each data mirror. */
+            public static final String[] DEFAULT_DATA_DESCRIPTOR_NAMES = {"gaiasky-data.json.gz", "gaiasky-data.json"};
+
+            /** Version check URL, typically the repository tags. **/
             public String versionCheck;
-            public String[] dataMirrors = new String[]{"https://gaia.ari.uni-heidelberg.de/gaiasky/files/repository/"};
-            public String[] dataDescriptors;
+            /**
+             * URLs with repository mirrors.
+             */
+            public String[] dataMirrors = new String[]{DEFAULT_DATA_MIRROR};
+            /**
+             * File names of the data descriptor, tried in order inside every data mirror. These are
+             * not URLs: the descriptor is hosted in the repository, so it always resolves against
+             * the mirror.
+             */
+            public String[] dataDescriptorFiles = DEFAULT_DATA_DESCRIPTOR_NAMES.clone();
+            /** Base URL of the TAP endpoint used for archive queries. */
+            public String tap = "https://gaia.ari.uni-heidelberg.de/tap";
+            /** URL of the Gaia single source viewer. */
+            public String singleSource = "https://gaia.ari.uni-heidelberg.de/singlesource.html";
+            /** Base URL of SIMBAD. */
+            public String simbad = "https://simbad.u-strasbg.fr/simbad";
 
             @JsonIgnore
             public String currentMirror, currentDescriptor;
+
+            /** ADQL query to the Gaia source archive as JSON, by source id. */
+            @JsonIgnore
+            public String getUrlGaiaJsonSource() {
+                return tap + "/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+gaiadr4.gaia_source+WHERE+source_id=";
+            }
+
+            /** ADQL query to the Hipparcos catalog in the Gaia archive as JSON, by HIP id. */
+            @JsonIgnore
+            public String getUrlHipJsonSource() {
+                return tap + "/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+extcat.hipparcos+WHERE+hip=";
+            }
+
+            /** Link to the Gaia single source viewer, by source id. */
+            @JsonIgnore
+            public String getUrlGaiaWebSource() {
+                return singleSource + "#id=";
+            }
+
+            /** Link to the SIMBAD object page, by identifier. */
+            @JsonIgnore
+            public String getUrlSimbadId() {
+                return simbad + "/sim-id?Ident=";
+            }
 
 
             public void setVersionCheck(String versionCheck) {
@@ -3570,12 +3614,53 @@ public class Settings extends SettingsObject {
                 this.versionCheck = versionCheck;
             }
 
-            public void setDataMirror(String mirror) {
-                this.dataMirrors[0] = mirror;
+            /**
+             * Sets the data mirrors, normalized: trimmed, with a trailing slash, and without
+             * duplicates. Falls back to the default mirror if none is left.
+             */
+            public void setDataMirrors(String[] mirrors) {
+                var list = new ArrayList<String>();
+                if (mirrors != null) {
+                    for (var mirror : mirrors) {
+                        var m = normalizeDataMirror(mirror);
+                        if (!m.isEmpty() && !list.contains(m)) {
+                            list.add(m);
+                        }
+                    }
+                }
+                if (list.isEmpty()) {
+                    list.add(DEFAULT_DATA_MIRROR);
+                }
+                this.dataMirrors = list.toArray(new String[0]);
             }
 
-            public void setDataDescriptor(String descriptor) {
-                this.dataDescriptors = new String[]{descriptor};
+            /**
+             * Names of the data descriptor files to try, in order, inside a data mirror. Only plain
+             * file names are accepted: older configurations stored full URLs here, and those are
+             * ignored in favour of the defaults.
+             */
+            @JsonIgnore
+            public String[] getDataDescriptorNames() {
+                var names = new ArrayList<String>();
+                if (dataDescriptorFiles != null) {
+                    for (var descriptor : dataDescriptorFiles) {
+                        if (descriptor == null) {
+                            continue;
+                        }
+                        var name = descriptor.trim();
+                        if (name.isEmpty() || name.contains("/") || name.contains(":")) {
+                            continue;
+                        }
+                        names.add(name);
+                    }
+                }
+                return names.isEmpty() ? DEFAULT_DATA_DESCRIPTOR_NAMES.clone() : names.toArray(new String[0]);
+            }
+
+            /** Returns the given data mirror normalized: trimmed and with a trailing slash. */
+            public static String normalizeDataMirror(String mirror) {
+                var m = mirror == null ? "" : mirror.trim();
+                return m.isEmpty() || m.endsWith("/") ? m : m + "/";
             }
 
             @JsonIgnore

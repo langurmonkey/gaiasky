@@ -507,11 +507,20 @@ program:
   url:
     # URL to check for new versions.
     versionCheck: https://codeberg.org/api/v1/repos/gaiasky/gaiasky/tags
-    # Data repository location.
-    dataMirror: https://gaia.ari.uni-heidelberg.de/gaiasky/files/repository/
-    # Data descriptor file location.
-    # This can also point to a local repository description file (use file://).
-    dataDescriptor: https://gaia.ari.uni-heidelberg.de/gaiasky/files/repository/gaiasky-data.json.gz
+    # Data repository locations, in order of preference.
+    dataMirrors:
+      - https://gaia.ari.uni-heidelberg.de/gaiasky/repository/
+    # File names of the data descriptor, tried in order inside each data mirror.
+    # These are plain file names, not URLs: the descriptor is hosted in the repository.
+    dataDescriptorFiles:
+      - gaiasky-data.json.gz
+      - gaiasky-data.json
+    # Base URL of the TAP endpoint used for archive queries.
+    tap: https://gaia.ari.uni-heidelberg.de/tap
+    # URL of the Gaia single source viewer.
+    singleSource: https://gaia.ari.uni-heidelberg.de/singlesource.html
+    # Base URL of SIMBAD.
+    simbad: https://simbad.idia.ac.za/simbad
   # macOS-specific settings.
   macos:
     # Enable the gaiasky:// URL protocol handler.

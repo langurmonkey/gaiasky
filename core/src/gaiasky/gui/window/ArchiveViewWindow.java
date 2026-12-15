@@ -24,7 +24,6 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import gaiasky.GaiaSky;
 import gaiasky.scene.view.FocusView;
-import gaiasky.util.Constants;
 import gaiasky.util.Logger;
 import gaiasky.util.Logger.Log;
 import gaiasky.util.TextUtils;
@@ -129,11 +128,11 @@ public class ArchiveViewWindow extends GenericDialog {
     }
 
     private void getDataBySourceId(long sourceid, GaiaDataListener listener) {
-        getTAPData(Constants.URL_GAIA_JSON_SOURCE + sourceid, false, "json", listener);
+        getTAPData(GaiaSky.settings().program.url.getUrlGaiaJsonSource() + sourceid, false, "json", listener);
     }
 
     private void getDataByHipId(int hip, GaiaDataListener listener) {
-        getTAPData(Constants.URL_HIP_JSON_SOURCE + hip, true, "json", listener);
+        getTAPData(GaiaSky.settings().program.url.getUrlHipJsonSource() + hip, true, "json", listener);
     }
 
     private void getTAPData(String url, boolean hip, String format, GaiaDataListener listener) {
@@ -278,11 +277,11 @@ public class ArchiveViewWindow extends GenericDialog {
                 links.space(pad);
 
                 if (hip)
-                    links.addActor(new Link(I18n.msg("gui.data.json"), skin, Constants.URL_HIP_JSON_SOURCE + st.getHip()));
+                    links.addActor(new Link(I18n.msg("gui.data.json"), skin, GaiaSky.settings().program.url.getUrlHipJsonSource() + st.getHip()));
                 else {
-                    links.addActor(new Link(I18n.msg("gui.data.json"), skin, Constants.URL_GAIA_JSON_SOURCE + st.getId()));
+                    links.addActor(new Link(I18n.msg("gui.data.json"), skin, GaiaSky.settings().program.url.getUrlGaiaJsonSource() + st.getId()));
                     links.addActor(new OwnLabel("|", skin));
-                    links.addActor(new Link(I18n.msg("gui.data.archive"), skin, Constants.URL_GAIA_WEB_SOURCE + st.getId()));
+                    links.addActor(new Link(I18n.msg("gui.data.archive"), skin, GaiaSky.settings().program.url.getUrlGaiaWebSource() + st.getId()));
                 }
 
                 table.add(links).colspan(2).padTop(pad * 2).padBottom(pad * 2);

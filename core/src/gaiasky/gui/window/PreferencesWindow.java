@@ -14,6 +14,7 @@ import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.controllers.Controller;
 import com.badlogic.gdx.controllers.Controllers;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Action;
@@ -60,9 +61,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
@@ -161,7 +167,24 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
     private OwnSliderReset cmResolution;
     private OwnSliderReset plResolution;
     private OwnTextButton screenshotsLocation, frameOutputLocation, meshWarpFileLocation;
-    private OwnTextField restPort;
+    private OwnTextField restPort, urlTap, urlSingleSource, urlSimbad, sesameUrl;
+    /** Text area that holds the data mirrors, one per line. */
+    private OwnTextArea dataMirrors;
+    /** Single line that reports the result of the URL tests. */
+    private OwnLabel urlTestResult;
+    /** Value of each URL field that last passed its connectivity test, by field or mirror. */
+    private final Map<Object, String> validatedUrls = new HashMap<>();
+    /** Value of each data mirror that last failed its test, so it is not requested in a loop. */
+    private final Map<Object, String> failedUrls = new HashMap<>();
+    /** Whether a batch of URL tests is running, so the accept waits for it. */
+    private boolean urlTestsRunning;
+    /** Data descriptor URL that answered in each data mirror that passed its test. */
+    private final Map<String, String> mirrorDescriptors = new HashMap<>();
+    /** Data mirrors that failed the running batch. */
+    private final Set<String> mirrorsFailed = new HashSet<>();
+    /** Data mirrors as they were when the dialog opened, so unchanged ones need no test. */
+    private List<String> initialMirrors = new ArrayList<>();
+    private OwnCheckBox sesameNameDiscovery;
     private Path screenshotsPath, frameOutputPath, meshWarpFilePath;
     private OwnLabel frameSequenceNumber, tessQualityLabel;
     private ColorPicker pointerGuidesColor, anaglyphCustomLeft, anaglyphCustomRight, accentColor;
@@ -283,7 +306,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         OwnTextIconButton tab360 = createTab(I18n.msg("gui.360.title"), new Image(skin.getDrawable("cubemap-icon")), skin);
         OwnTextIconButton tabPlanetarium = createTab(I18n.msg("gui.planetarium.title"), new Image(skin.getDrawable("dome-icon")), skin);
         OwnTextIconButton tabData = createTab(I18n.msg("gui.data"), new Image(skin.getDrawable("iconic-clipboard")), skin);
-        OwnTextIconButton tabRest = createTab(I18n.msg("gui.rest"), new Image(skin.getDrawable("rest-api")), skin);
+        OwnTextIconButton tabConnections = createTab(I18n.msg("gui.connections"), new Image(skin.getDrawable("iconic-wifi")), skin);
         OwnTextIconButton tabSystem = createTab(I18n.msg("gui.system"), new Image(skin.getDrawable("iconic-terminal")), skin);
 
         tabsTable.add(tabGraphics).row();
@@ -298,7 +321,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         tabsTable.add(tab360).row();
         tabsTable.add(tabPlanetarium).row();
         tabsTable.add(tabData).row();
-        tabsTable.add(tabRest).row();
+        tabsTable.add(tabConnections).row();
         tabsTable.add(tabSystem).row();
         content.add(tabsTable).align(Align.left | Align.top).padLeft(pad10);
 
@@ -315,7 +338,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         tabButtons.add(tab360);
         tabButtons.add(tabPlanetarium);
         tabButtons.add(tabData);
-        tabButtons.add(tabRest);
+        tabButtons.add(tabConnections);
         tabButtons.add(tabSystem);
 
         // Create the tab content. Just using images here for simplicity.
@@ -2782,7 +2805,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
                     ddw.show(stage);
                 } else {
                     // No data descriptor? Try to download it.
-                    FileHandle dataDescriptor = Gdx.files.absolute(SysUtils.getDataTempDir(settings.data.location) + "/gaiasky-data.json");
+                    FileHandle dataDescriptor = Gdx.files.absolute(SysUtils.getDataTempDir(settings.data.location) + "/" + descriptorFileName());
                     DownloadHelper.downloadFile(settings.program.url.getCurrentDataDescriptor(),
                                                 dataDescriptor,
                                                 GaiaSky.settings().program.offlineMode,
@@ -2866,11 +2889,17 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         addContentGroup(contentDataTable, titleAttitude, attitude);
 
         /*
-         * ==== REST ====
+         * ==== CONNECTIONS ====
          */
+        var contentConnectionsTable = new Table(skin);
+        var contentConnections = new OwnScrollPane(contentConnectionsTable, skin, "minimalist-nobg");
+        // Leaves room for the result line of the URL tests, which sits under the pane.
+        contentConnections.setHeight(scrollHeight + 280f);
+        contentConnections.setScrollingDisabled(true, false);
+        contentConnections.setFadeScrollBars(false);
+        contentConnectionsTable.align(Align.top | Align.left);
+
         OwnLabel titleRest = new OwnLabel(I18n.msg("gui.rest"), skin, "header");
-        var contentRest = new Table(skin);
-        contentRest.align(Align.top | Align.left);
 
         var restTable = new Table(skin);
 
@@ -2930,7 +2959,106 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         restServerStatusCell = restTable.add().left();
         updateRESTServerStatus(true);
 
-        addContentGroup(contentRest, titleRest, restTable, 0f);
+        addContentGroup(contentConnectionsTable, titleRest, restTable, 0f);
+
+        /*
+         * ==== URLS ====
+         */
+        OwnLabel titleUrls = new OwnLabel(I18n.msg("gui.connections.urls"), skin, "header");
+        var urlsTable = new Table(skin);
+        var urlSettings = settings.program.url;
+
+        // Data mirrors, one per line.
+        var dataMirrorLabel = new OwnLabel(I18n.msg("gui.connections.mirror"), skin);
+        dataMirrors = new OwnTextArea(String.join("\n", urlSettings.dataMirrors == null ? new String[0] : urlSettings.dataMirrors), skin, "default");
+        dataMirrors.setWidth(inputWidth);
+        dataMirrors.setHeight(90f);
+        var dataMirrorTest = createTestButton(this::testDataMirrors);
+        var dataMirrorTooltip = new OwnImageButton(skin, "tooltip");
+        dataMirrorTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.mirror.info"), skin));
+
+        // External URLs.
+        var tapLabel = new OwnLabel(I18n.msg("gui.connections.tap"), skin);
+        urlTap = new OwnTextField(urlSettings.tap, skin);
+        urlTap.setWidth(inputWidth);
+        var tapTest = createUrlTestButton(urlTap);
+        var tapTooltip = new OwnImageButton(skin, "tooltip");
+        tapTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.tap.info"), skin));
+
+        var singleSourceLabel = new OwnLabel(I18n.msg("gui.connections.singlesource"), skin);
+        urlSingleSource = new OwnTextField(urlSettings.singleSource, skin);
+        urlSingleSource.setWidth(inputWidth);
+        var singleSourceTest = createUrlTestButton(urlSingleSource);
+        var singleSourceTooltip = new OwnImageButton(skin, "tooltip");
+        singleSourceTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.singlesource.info"), skin));
+
+        var simbadLabel = new OwnLabel(I18n.msg("gui.connections.simbad"), skin);
+        urlSimbad = new OwnTextField(urlSettings.simbad, skin);
+        urlSimbad.setWidth(inputWidth);
+        var simbadTest = createUrlTestButton(urlSimbad);
+        var simbadTooltip = new OwnImageButton(skin, "tooltip");
+        simbadTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.simbad.info"), skin));
+
+        labels.addAll(dataMirrorLabel, tapLabel, singleSourceLabel, simbadLabel);
+
+        addUrlRow(urlsTable, dataMirrorLabel, dataMirrors, dataMirrorTest, dataMirrorTooltip);
+        addUrlRow(urlsTable, tapLabel, urlTap, tapTest, tapTooltip);
+        addUrlRow(urlsTable, singleSourceLabel, urlSingleSource, singleSourceTest, singleSourceTooltip);
+        addUrlRow(urlsTable, simbadLabel, urlSimbad, simbadTest, simbadTooltip);
+
+        addContentGroup(contentConnectionsTable, titleUrls, urlsTable);
+
+        /*
+         * ==== SESAME ====
+         */
+        OwnLabel titleSesame = new OwnLabel(I18n.msg("gui.connections.sesame"), skin, "header");
+        var sesameTable = new Table(skin);
+        var searchSettings = settings.program.search;
+
+        // Enable Sesame name discovery.
+        var sesameEnableLabel = new OwnLabel(I18n.msg("gui.connections.sesame.enable"), skin);
+        sesameNameDiscovery = new OwnCheckBox("", skin);
+        sesameNameDiscovery.setChecked(searchSettings.sesameNameDiscovery);
+        var sesameEnableTooltip = new OwnImageButton(skin, "tooltip");
+        sesameEnableTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.sesame.enable.info"), skin));
+
+        // Sesame resolver URL.
+        var sesameUrlLabel = new OwnLabel(I18n.msg("gui.connections.sesame.url"), skin);
+        sesameUrl = new OwnTextField(searchSettings.sesameUrl, skin);
+        sesameUrl.setWidth(inputWidth);
+        var sesameUrlTest = createUrlTestButton(sesameUrl);
+        var sesameUrlTooltip = new OwnImageButton(skin, "tooltip");
+        sesameUrlTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.sesame.url.info"), skin));
+
+        labels.addAll(sesameEnableLabel, sesameUrlLabel);
+
+        sesameTable.add(sesameEnableLabel).left().padBottom(pad10).padRight(pad18);
+        sesameTable.add(sesameNameDiscovery).left().padBottom(pad10).padRight(pad18);
+        sesameTable.add().padBottom(pad10).padRight(pad18);
+        sesameTable.add(sesameEnableTooltip).left().padBottom(pad10).row();
+
+        addUrlRow(sesameTable, sesameUrlLabel, sesameUrl, sesameUrlTest, sesameUrlTooltip);
+
+        addContentGroup(contentConnectionsTable, titleSesame, sesameTable);
+
+        // Whatever is already configured counts as tested, so only changed values are requested.
+        initialMirrors = mirrorLines();
+        for (var field : new OwnTextField[]{urlTap, urlSingleSource, urlSimbad, sesameUrl}) {
+            var configured = urlCheckFor(field);
+            if (configured != null) {
+                validatedUrls.put(field, configured.value);
+            }
+        }
+
+        // Single result line for all URL tests, pinned under the scroll pane.
+        urlTestResult = new OwnLabel("", skin);
+        urlTestResult.setWrap(true);
+
+        var contentConnectionsWrapper = new Table(skin);
+        contentConnectionsWrapper.align(Align.top | Align.left);
+        contentConnectionsWrapper.add(contentConnections).growX().row();
+        // Fixed min height, so the pane above does not jump when a message appears.
+        contentConnectionsWrapper.add(urlTestResult).left().padTop(pad10).growX().minHeight(30f);
 
 
 
@@ -3047,7 +3175,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         addTabContent(content360);
         addTabContent(contentPlanetarium);
         addTabContent(contentData);
-        addTabContent(contentRest);
+        addTabContent(contentConnectionsWrapper);
         addTabContent(contentSystem);
 
         /* ADD TO MAIN TABLE */
@@ -3153,6 +3281,321 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         }
         EventManager.publish(Event.REST_SERVER_LOOPBACK_CMD, this, restLoopbackOnly.isChecked());
         EventManager.publish(Event.REST_SERVER_CMD, this, restEnabled.isChecked(), port);
+    }
+
+    /** Creates the Test button of one URL field. */
+    private OwnTextButton createUrlTestButton(OwnTextField field) {
+        return createTestButton(() -> testUrlField(field));
+    }
+
+    /** Creates a button that runs the given test action, labelled as a connection test. */
+    private OwnTextButton createTestButton(Runnable action) {
+        var button = new OwnTextButton(I18n.msg("gui.connections.test"), skin);
+        button.setHeight(40f);
+        button.pad(0, pad34, 0, pad34);
+        button.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                action.run();
+                return true;
+            }
+            return false;
+        });
+        return button;
+    }
+
+    /** Adds one row of the connections tables: label, field, test button and tooltip. */
+    private static void addUrlRow(Table table,
+                                  OwnLabel label,
+                                  Actor field,
+                                  OwnTextButton test,
+                                  OwnImageButton tooltip) {
+        table.add(label).left().padBottom(pad10).padRight(pad18);
+        table.add(field).left().padBottom(pad10).padRight(pad18);
+        table.add(test).left().padBottom(pad10).padRight(pad18);
+        table.add(tooltip).left().padBottom(pad10).row();
+    }
+
+    /**
+     * One pending URL test. A check may consist of several groups of URLs, in order: every group
+     * must have at least one URL that answers. A data mirror uses one group for the repository
+     * itself and one for the data descriptor inside it.
+     */
+    private static final class UrlCheck {
+        /** Key into the validated map: the field, or the mirror URL for mirrors. */
+        final Object key;
+        /** Normalized value that this check validates. */
+        final String value;
+        /** URL shown if the check fails. */
+        final String display;
+        /** Groups of alternative URLs: every group needs a URL that answers. */
+        final List<List<String>> groups;
+        /** A failure does not abort the batch, as long as some other check passes. */
+        final boolean optional;
+        /** The data mirror tested by this check, or null if it is not a mirror check. */
+        final String mirror;
+
+        UrlCheck(Object key,
+                 String value,
+                 String display,
+                 List<List<String>> groups,
+                 boolean optional,
+                 String mirror) {
+            this.key = key;
+            this.value = value;
+            this.display = display;
+            this.groups = groups;
+            this.optional = optional;
+            this.mirror = mirror;
+        }
+    }
+
+    /** Whether the given mirror is known to work: it passed its test, or it is unchanged. */
+    private boolean isMirrorGood(String mirror) {
+        return mirrorDescriptors.containsKey(mirror) || initialMirrors.contains(mirror);
+    }
+
+    /** Mirrors in the text area that are known to work, in order, without duplicates. */
+    private List<String> goodMirrors() {
+        var good = new ArrayList<String>();
+        for (var mirror : mirrorLines()) {
+            if (isMirrorGood(mirror)) {
+                good.add(mirror);
+            }
+        }
+        return good;
+    }
+
+    /** Splits the data mirror area into the list of mirrors, normalized and without blanks. */
+    private List<String> mirrorLines() {
+        var list = new ArrayList<String>();
+        if (dataMirrors != null && dataMirrors.getText() != null) {
+            for (var line : dataMirrors.getText().split("\\R")) {
+                var mirror = Settings.ProgramSettings.UrlSettings.normalizeDataMirror(line);
+                if (!mirror.isEmpty() && !list.contains(mirror)) {
+                    list.add(mirror);
+                }
+            }
+        }
+        return list;
+    }
+
+    /** Builds one check per line of the data mirror area. */
+    private List<UrlCheck> mirrorChecks() {
+        var checks = new ArrayList<UrlCheck>();
+        var names = GaiaSky.settings().program.url.getDataDescriptorNames();
+        for (var mirror : mirrorLines()) {
+            var groups = new ArrayList<List<String>>();
+            // A local mirror has no index to probe.
+            if (!mirror.startsWith("file://")) {
+                groups.add(List.of(mirror + "index.html"));
+            }
+            var descriptors = new ArrayList<String>();
+            for (var name : names) {
+                descriptors.add(mirror + name);
+            }
+            groups.add(descriptors);
+            checks.add(new UrlCheck(mirror, mirror, mirror, groups, true, mirror));
+        }
+        return checks;
+    }
+
+    /** Builds the check of a single-line URL field, or null if it has no value. */
+    private UrlCheck urlCheckFor(OwnTextField field) {
+        if (field == null) {
+            return null;
+        }
+        String value = stripTrailingSlash(field.getText());
+        if (value.isEmpty()) {
+            return null;
+        }
+        return new UrlCheck(field, value, value, List.of(List.of(value)), false, null);
+    }
+
+    /**
+     * Collects the checks of the URLs that changed since their last successful test, so the
+     * unchanged ones are not requested again.
+     */
+    private List<UrlCheck> pendingUrlChecks() {
+        var checks = new ArrayList<UrlCheck>();
+        for (var check : mirrorChecks()) {
+            // Unchanged mirrors need no test; tested ones, good or bad, are not requested again.
+            if (!initialMirrors.contains(check.value)
+                    && !check.value.equals(validatedUrls.get(check.key))
+                    && !check.value.equals(failedUrls.get(check.key))) {
+                checks.add(check);
+            }
+        }
+        for (var field : new OwnTextField[]{urlTap, urlSingleSource, urlSimbad, sesameUrl}) {
+            var check = urlCheckFor(field);
+            if (check != null && !check.value.equals(validatedUrls.get(field))) {
+                checks.add(check);
+            }
+        }
+        return checks;
+    }
+
+    /** Tests the given URL field on its own and shows the outcome in the result line. */
+    private void testUrlField(OwnTextField field) {
+        if (urlTestsRunning) {
+            return;
+        }
+        var check = urlCheckFor(field);
+        if (check == null) {
+            setUrlTestResult(I18n.msg("gui.connections.test.empty"), ColorUtils.gYellowC);
+            return;
+        }
+        var checks = new ArrayList<UrlCheck>();
+        checks.add(check);
+        runUrlChecks(checks, null);
+    }
+
+    /** Tests all the data mirrors in the area, in order. */
+    private void testDataMirrors() {
+        if (urlTestsRunning) {
+            return;
+        }
+        var checks = mirrorChecks();
+        if (checks.isEmpty()) {
+            setUrlTestResult(I18n.msg("gui.connections.test.empty"), ColorUtils.gYellowC);
+            return;
+        }
+        runUrlChecks(checks, null);
+    }
+
+    /**
+     * Runs the given checks one after the other. When they all pass, {@code onAllOk} runs on the
+     * render thread; otherwise the result line shows what failed and it does not run.
+     */
+    private void runUrlChecks(List<UrlCheck> checks,
+                              Runnable onAllOk) {
+        urlTestsRunning = true;
+        mirrorsFailed.clear();
+        runUrlCheck(checks, 0, onAllOk);
+    }
+
+    private void runUrlCheck(List<UrlCheck> checks,
+                             int i,
+                             Runnable onAllOk) {
+        if (i >= checks.size()) {
+            urlTestsRunning = false;
+            var mirrors = mirrorLines();
+            int passed = goodMirrors().size();
+            // With no mirrors listed there is nothing to require; only the other URLs were tested.
+            boolean ok = mirrors.isEmpty() || passed > 0;
+            if (!ok) {
+                setUrlTestResult(I18n.msg("gui.connections.test.mirrorsfail"), ColorUtils.gRedC);
+            } else if (!mirrorsFailed.isEmpty()) {
+                // Some mirrors are down, but others work: fine, just a warning.
+                setUrlTestResult(I18n.msg("gui.connections.test.mirrorspartial", String.valueOf(passed), String.valueOf(mirrors.size())), ColorUtils.gYellowC);
+            } else {
+                setUrlTestResult(I18n.msg("gui.connections.test.allok"), ColorUtils.gGreenC);
+            }
+            if (ok && onAllOk != null) {
+                onAllOk.run();
+            }
+            return;
+        }
+        var check = checks.get(i);
+        // DownloadHelper reports back on an HTTP thread: hop to the render thread to touch the UI.
+        DownloadHelper.testConnectionChain(check.groups,
+                                           url -> GaiaSky.postRunnable(() -> setUrlTestResult(I18n.msg("gui.connections.test.running", url), null)),
+                                           descriptorUrl -> GaiaSky.postRunnable(() -> {
+                                               validatedUrls.put(check.key, check.value);
+                                               failedUrls.remove(check.key);
+                                               if (check.mirror != null) {
+                                                   mirrorDescriptors.put(check.mirror, descriptorUrl);
+                                                   mirrorsFailed.remove(check.mirror);
+                                               }
+                                               runUrlCheck(checks, i + 1, onAllOk);
+                                           }),
+                                           () -> GaiaSky.postRunnable(() -> {
+                                               if (check.optional) {
+                                                   mirrorDescriptors.remove(check.mirror);
+                                                   mirrorsFailed.add(check.mirror);
+                                                   // Remembered per value: it is retried only if the line changes.
+                                                   failedUrls.put(check.key, check.value);
+                                                   runUrlCheck(checks, i + 1, onAllOk);
+                                               } else {
+                                                   urlTestsRunning = false;
+                                                   setUrlTestResult(I18n.msg("gui.connections.test.fail", check.display), ColorUtils.gRedC);
+                                               }
+                                           }));
+    }
+
+    private void setUrlTestResult(String msg,
+                                  Color color) {
+        if (urlTestResult == null) {
+            return;
+        }
+        urlTestResult.setText(msg);
+        if (color != null) {
+            urlTestResult.setColor(color);
+        }
+    }
+
+    /** Writes the data mirrors and the external URLs to the settings. */
+    private void applyURLSettings() {
+        var url = GaiaSky.settings().program.url;
+        // Only the mirrors known to work are saved; failed ones are dropped.
+        var mirrors = goodMirrors();
+        if (!mirrors.isEmpty()) {
+            url.setDataMirrors(mirrors.toArray(new String[0]));
+            // The first mirror that passed its test, or the first one kept if none was tested.
+            String mirror = mirrors.get(0);
+            String descriptor = mirrorDescriptors.get(mirror);
+            for (var m : mirrors) {
+                if (mirrorDescriptors.containsKey(m)) {
+                    mirror = m;
+                    descriptor = mirrorDescriptors.get(m);
+                    break;
+                }
+            }
+            if (descriptor == null) {
+                descriptor = mirror + url.getDataDescriptorNames()[0];
+            }
+            url.currentMirror = mirror;
+            url.currentDescriptor = descriptor;
+        }
+        if (urlTap != null) {
+            url.tap = stripTrailingSlash(urlTap.getText());
+        }
+        if (urlSingleSource != null) {
+            url.singleSource = stripTrailingSlash(urlSingleSource.getText());
+        }
+        if (urlSimbad != null) {
+            url.simbad = stripTrailingSlash(urlSimbad.getText());
+        }
+        // Sesame name resolver.
+        var search = GaiaSky.settings().program.search;
+        if (sesameNameDiscovery != null) {
+            search.sesameNameDiscovery = sesameNameDiscovery.isChecked();
+        }
+        if (sesameUrl != null) {
+            String u = text(sesameUrl);
+            if (!u.isEmpty()) {
+                search.sesameUrl = u;
+            }
+        }
+    }
+
+    /** File name of the current data descriptor, used for the local temp copy. */
+    private static String descriptorFileName() {
+        var url = GaiaSky.settings().program.url;
+        var current = url.getCurrentDataDescriptor();
+        if (current != null && !current.isEmpty()) {
+            return current.substring(current.lastIndexOf('/') + 1);
+        }
+        return url.getDataDescriptorNames()[0];
+    }
+
+    /** Text of the field, trimmed, or an empty string when there is none. */
+    private static String text(OwnTextField field) {
+        return field == null || field.getText() == null ? "" : field.getText().trim();
+    }
+
+    private static String stripTrailingSlash(String url) {
+        var s = url == null ? "" : url.trim();
+        return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
     }
 
     private void updateRESTServerStatus(boolean status) {
@@ -3362,6 +3805,23 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
 
     @Override
     protected boolean accept() {
+        // A running batch re-enters accept() itself once it passes; do not pile another one on top.
+        if (urlTestsRunning) {
+            return false;
+        }
+        // Changed URLs must pass their connectivity test before they are applied. The dialog stays
+        // open meanwhile, and it accepts again on its own once they all pass.
+        var pending = pendingUrlChecks();
+        if (!pending.isEmpty()) {
+            runUrlChecks(pending, this::closeAccept);
+            return false;
+        }
+        // Some data mirror must work before the URLs are applied. If none does, nothing is saved
+        // and the preferences keep the values they had when the dialog opened.
+        if (!mirrorLines().isEmpty() && goodMirrors().isEmpty()) {
+            setUrlTestResult(I18n.msg("gui.connections.test.mirrorsfail"), ColorUtils.gRedC);
+            return false;
+        }
         saveCurrentPreferences();
         unsubscribe();
         return true;
@@ -3776,6 +4236,9 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
 
         // REST server
         applyRESTSettings(true);
+
+        // Connections: mirrors and external URLs
+        applyURLSettings();
 
         // System
         if (settings.program.debugInfo != debugInfoBak) {

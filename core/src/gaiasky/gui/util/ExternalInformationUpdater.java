@@ -18,7 +18,6 @@ import gaiasky.event.Event;
 import gaiasky.event.EventManager;
 import gaiasky.gui.api.LinkListener;
 import gaiasky.scene.view.FocusView;
-import gaiasky.util.Constants;
 import gaiasky.util.Logger;
 import gaiasky.util.Logger.Log;
 import gaiasky.util.i18n.I18n;
@@ -122,7 +121,7 @@ public class ExternalInformationUpdater {
 
     private void setSimbadLink(FocusView focus, LinkListener listener) {
         if (focus.isStar()) {
-            String url = Constants.URL_SIMBAD;
+            String url = GaiaSky.settings().program.url.getUrlSimbadId();
             if (focus.getHip() > 0) {
                 listener.ok(url + "HIP+" + focus.getHip(), "en");
             } else {

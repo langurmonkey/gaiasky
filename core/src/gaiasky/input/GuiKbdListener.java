@@ -16,6 +16,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.ui.CheckBox;
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
+import com.badlogic.gdx.scenes.scene2d.ui.TextArea;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener.ChangeEvent;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.TimeUtils;
@@ -54,15 +55,17 @@ public abstract class GuiKbdListener extends AbstractMouseKbdListener {
             super.keyUp(keyCode);
             lastPollTime = now;
 
+            // A focused text area owns its cursors, Home/End and ENTER.
+            boolean editing = isEditingTextArea();
             return switch (keyCode) {
-                case Keys.UP -> moveUp();
-                case Keys.DOWN -> moveDown();
+                case Keys.UP -> !editing && moveUp();
+                case Keys.DOWN -> !editing && moveDown();
                 case Keys.LEFT -> moveLeft();
                 case Keys.TAB -> !isKeyPressed(Keys.SHIFT_LEFT) ? tabRight() : tabLeft();
-                case Keys.ENTER -> actionDown();
+                case Keys.ENTER -> !editing && actionDown();
                 case Keys.ESCAPE -> close();
-                case Keys.HOME -> moveHome();
-                case Keys.END -> moveEnd();
+                case Keys.HOME -> !editing && moveHome();
+                case Keys.END -> !editing && moveEnd();
                 case Keys.ALT_LEFT, Keys.ALT_RIGHT -> select();
                 default -> false;
             };
@@ -72,6 +75,9 @@ public abstract class GuiKbdListener extends AbstractMouseKbdListener {
 
     @Override
     protected boolean pollKeys() {
+        if (isEditingTextArea()) {
+            return false;
+        }
         if (isKeyPressed(Keys.UP)) {
             moveUp();
             return true;
@@ -80,6 +86,11 @@ public abstract class GuiKbdListener extends AbstractMouseKbdListener {
             return true;
         }
         return false;
+    }
+
+    /** Whether the keyboard focus is a text area, which needs the cursor and enter keys. */
+    protected boolean isEditingTextArea() {
+        return stage.getKeyboardFocus() instanceof TextArea;
     }
 
     public Array<Group> getContentContainers() {

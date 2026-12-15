@@ -28,6 +28,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -225,6 +226,51 @@ public class DownloadHelper {
             }, fail);
 
         }
+    }
+
+    /**
+     * Tests the given groups of URLs in order. Every group must have at least one URL that
+     * answers, and the groups are tried in the given order.
+     *
+     * @param groups   Groups of alternative URLs. A group passes if any of its URLs answers.
+     * @param progress Called with each URL just before it is requested, may be null.
+     * @param onPass   Called with the URL that passed the last group once every group passed.
+     * @param onFail   Called if some group has no URL that answers.
+     */
+    public static void testConnectionChain(List<List<String>> groups,
+                                           Consumer<String> progress,
+                                           Consumer<String> onPass,
+                                           Runnable onFail) {
+        probeConnectionChain(groups, 0, 0, null, progress, onPass, onFail);
+    }
+
+    private static void probeConnectionChain(List<List<String>> groups,
+                                             int group,
+                                             int index,
+                                             String last,
+                                             Consumer<String> progress,
+                                             Consumer<String> onPass,
+                                             Runnable onFail) {
+        if (group >= groups.size()) {
+            if (onPass != null) {
+                onPass.accept(last);
+            }
+            return;
+        }
+        var urls = groups.get(group);
+        if (index >= urls.size()) {
+            if (onFail != null) {
+                onFail.run();
+            }
+            return;
+        }
+        var url = urls.get(index);
+        if (progress != null) {
+            progress.accept(url);
+        }
+        testConnection(url,
+                       ok -> probeConnectionChain(groups, group + 1, 0, url, progress, onPass, onFail),
+                       () -> probeConnectionChain(groups, group, index + 1, last, progress, onPass, onFail));
     }
 
     /**
