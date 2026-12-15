@@ -223,8 +223,22 @@ public class SAMPClient implements IObserver {
     private boolean loadVOTable(String url, String id, String name, Skin skin) {
         logger.info("Loading VOTable: " + name + " from " + url);
         // Load selected file
+        final DataSource dataSource;
         try {
-            DataSource dataSource = new URLDataSource(new URI(url).toURL());
+            dataSource = new URLDataSource(new URI(url).toURL());
+        } catch (Exception e) {
+            logger.error(I18n.msg("notif.error", url), e);
+            return false;
+        }
+        // SAMP calls arrive on an XML-RPC thread, and building the dialog touches GL (font glyphs),
+        // so it is posted to the render thread.
+        GaiaSky.postRunnable(() -> showVOTableDialog(dataSource, url, id, skin));
+        return true;
+    }
+
+    /** Builds and shows the dataset dialog for a VOTable. Must run on the render thread. */
+    private void showVOTableDialog(DataSource dataSource, String url, String id, Skin skin) {
+        try {
             Stage ui = GaiaSky.instance.mainGui.getGuiStage();
             String fileName = dataSource.getName();
             DatasetLoadDialog dld = new DatasetLoadDialog(I18n.msg("gui.dsload.title") + ": " + fileName, fileName, skin, ui);
@@ -265,12 +279,9 @@ public class SAMPClient implements IObserver {
                 t.start();
             });
             dld.show(ui);
-            return true;
         } catch (Exception e) {
             logger.error(I18n.msg("notif.error", url), e);
-            return false;
         }
-
     }
 
     @Override
