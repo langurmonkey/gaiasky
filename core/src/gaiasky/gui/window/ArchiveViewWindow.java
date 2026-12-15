@@ -148,7 +148,7 @@ public class ArchiveViewWindow extends GenericDialog {
                     listener.ok(isToArray(httpResponse.getResultAsStream(), format), hip);
                 } else {
                     // Ko with code
-                    listener.ko(httpResponse.getStatus().toString());
+                    listener.ko(I18n.msg("gui.download.error.httpstatus", httpResponse.getStatus().getStatusCode()));
                 }
 
             }
