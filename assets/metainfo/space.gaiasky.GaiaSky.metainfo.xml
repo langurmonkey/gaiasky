@@ -65,6 +65,22 @@
 
   <releases>
 
+    <release version="4.0.2" date="2026-12-16" urgency="medium">
+      <url>https://gaiasky.space/news/2026/gaiasky_4.0.2</url>
+      <description>
+        <p>This release adds configurable external URLs with connection tests, sky coordinate search, minimap navigation, JSON export and separate constellation visibility controls, and improves rendering, VR and the UI.</p>
+        <ul>
+          <li>New Connections tab in the preferences window: data mirrors, Gaia archive, SIMBAD, sesame and the REST server, all testable from the window.</li>
+          <li>Search for sky coordinates and move the camera by clicking on the minimap.</li>
+          <li>Export object data as JSON, and procedural planet and galaxy setups to the clipboard.</li>
+          <li>Constellation lines, boundaries and art can now be toggled separately.</li>
+          <li>Reworked automatic exposure, dynamic resolution and light shafts; new OpenGL version negotiation at startup.</li>
+          <li>Reworked UI skin for sharp icons when scaled, and new icon-only buttons in the camera info panel.</li>
+          <li>Fixes in the archive error display, the UCD parser, star colors with out-of-range B-V and sesame redirects.</li>
+        </ul>
+      </description>
+    </release>
+
     <release version="4.0.1" date="2026-12-04" urgency="medium">
       <url>https://gaiasky.space/news/2026/gaiasky_4.0.1</url>
       <description>

@@ -1,3 +1,46 @@
+<a name="4.0.2"></a>
+## [4.0.2](https://codeberg.org/gaiasky/gaiasky/releases/tag/4.0.2) (2026-12-16)
+[Full changelog](https://codeberg.org/gaiasky/gaiasky/compare/4.0.1...4.0.2)
+
+### Features
+
+- **connections:** The REST server tab in the preferences window is now the Connections tab. All external URLs (data mirrors, Gaia archive TAP, Gaia single source viewer, SIMBAD and Sesame) are configurable from it and can be tested from the window. At least one data mirror must be reachable to save, and mirrors that fail are dropped.
+- **connections:** Sesame name discovery can be enabled and disabled from the preferences window, and the Sesame URL can be edited there.
+- **search:** Sky coordinates (RA/Dec) can be searched for in degrees and in hour angles. Gaia Sky switches to free camera mode and points at the given coordinates.
+- **minimap:** Clicking on the minimap moves the camera to that position.
+- **export:** The data info window exports the data of the current object as JSON, to the clipboard or to a file.
+- **export:** The procedural planet generation window can copy the surface, clouds and atmosphere setup to the clipboard as JSON.
+- **gui:** Procedurally generated planets and galaxies are now marked as such in the camera info panel and the object info window.
+- **constellations:** Constellation lines, boundaries and art are separate component types, with their own sub-toggles in the visibility pane. Boundaries are hidden unless constellations are enabled.
+- **gui:** The '+ info', 'archive' and 'simbad' buttons in the camera info panel use only icons, and bookmarks use the bookmark icon.
+- **gui:** New external link icon in the top links of the archive view window.
+- **skin:** Most UI elements are repainted directly to keep icons and controls sharp when scaled. Checkboxes and radio buttons have a new look.
+- **postprocess:** Automatic exposure is reworked and its target brightness, range and adaptation times are configurable in the preferences window and the configuration file.
+- **shafts:** Light shafts support up to three light sources, for systems with two or three stars.
+- **streaks:** The star streak layer scheduler is reworked for smoother fades and staggered sizes.
+- **dynres:** Dynamic resolution uses GPU time instead of frame time, and its thresholds are settings. Its controls and the back-buffer controls are now in the performance tab.
+- **buffers:** The half-resolution buffer is renamed to low-resolution buffer, and its scale and maximum height are exposed in the preferences window and the configuration file.
+- **opengl:** Startup OpenGL version negotiation is rewritten with fallback to older versions. New `--opengl-version` flag to force a version. In VR, the version range is queried from the active OpenXR runtime.
+- **vr:** Added ARM64 Linux OpenXR natives, for Steam Frame.
+- **rendering:** New `SKYBOX_OVERLAY` group for skyboxes that render over the background.
+- **gui:** Fixed tab and stick navigation with controllers in windows and the welcome screen.
+
+### Bug Fixes
+
+- **archive:** Connection errors show the HTTP status code instead of an internal object name.
+- **ucdparser:** Uninitialized TEFF and LOGG arrays caused a crash with some datasets.
+- **stars:** Out-of-range B-V color indices are clamped, so these stars no longer render black.
+- **samp:** The SAMP client no longer uses the GL context from a thread other than the main, which caused a crash, and the Eclipse SAX package conflict is fixed.
+- **sesame:** The Sesame resolver follows redirects.
+- **shadercache:** Fixed cache-hit headers, set the binary retrievable hint, and use a per-driver cache directory.
+- **streaks:** Removed seams in the star streak effect.
+- **shaders:** Enabled color passthrough in the skybox shader, used as modulation.
+- **constellations:** Fixed a regression with the constellation title in the visibility pane. SHIFT+B is now mapped to constellation art by default.
+- **windowplacement:** Procedural galaxy windows open at the top-left, like the procedural planet window.
+- **rendering:** Fixed a regression in framebuffer creation.
+- **build:** Gradle configuration uses `ValueSource` instead of `ProcessBuilder` to call git commands.
+- **i18n:** Bulgarian translation updated and reviewed (#963).
+
 <a name="4.0.1"></a>
 ## [4.0.1](https://codeberg.org/gaiasky/gaiasky/releases/tag/4.0.1) (2026-12-04)
 [Full changelog](https://codeberg.org/gaiasky/gaiasky/compare/4.0.0...4.0.1)
