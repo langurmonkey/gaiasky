@@ -326,6 +326,41 @@ tasks.register("javaVersionCheck") {
     }
 }
 
+/**
+ * Guards against gdx-tools slipping back into the runtime classpath. It is only needed to compile
+ * PackUITextures, so it must stay compileOnly: it drags in LWJGL 2, whose sealed org.lwjgl package
+ * clashes with LWJGL 3 at startup in the packaged app (4.0.2 regression).
+ * When temporarily switching it to implementation() to pack UI textures, switch it back before building.
+ */
+tasks.register("checkGdxToolsScope") {
+    group = "verification"
+    description = "Fails if gdx-tools (or its LWJGL 2 dependencies) ends up on the runtime classpath."
+    doLast {
+        val leaks = configurations.getByName("runtimeClasspath").resolve().filter {
+            it.name.startsWith("gdx-tools") ||
+                it.name.startsWith("lwjgl-2.") ||
+                it.name.startsWith("lwjgl-platform-")
+        }
+        if (leaks.isNotEmpty()) {
+            throw GradleException(
+                "gdx-tools must be compileOnly, not implementation: it pulls in LWJGL 2, which " +
+                    "breaks the packaged app at startup. Offending jars: ${leaks.joinToString { it.name }}"
+            )
+        }
+
+        val declared = configurations.getByName("compileOnly").allDependencies.any {
+            it.group == "com.badlogicgames.gdx" && it.name == "gdx-tools"
+        }
+        if (!declared) {
+            throw GradleException("gdx-tools is not declared on compileOnly; PackUITextures needs it to compile.")
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn("checkGdxToolsScope")
+}
+
 // Copy Task helper
 fun createCopyTask(name: String, src: String, dest: String) = tasks.register<Copy>(name) {
     from(src)
@@ -385,7 +420,7 @@ tasks.register<Exec>("gzipManPage") {
 }
 
 tasks.register("dist") {
-    dependsOn("gaiaskyJar", "javaVersionCheck")
+    dependsOn("gaiaskyJar", "javaVersionCheck", "checkGdxToolsScope")
     val os = DefaultNativePlatform.getCurrentOperatingSystem()
     if (!os.isWindows) {
         dependsOn("makeExecutable")
