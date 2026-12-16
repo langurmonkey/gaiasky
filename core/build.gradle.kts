@@ -1,4 +1,5 @@
 import javax.inject.Inject
+import java.security.MessageDigest
 import java.util.Date
 import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 import org.gradle.kotlin.dsl.support.serviceOf
@@ -137,9 +138,8 @@ abstract class GaiaSkyRun @Inject constructor() : JavaExec() {
         systemProperty("org.slf4j.simpleLogger.showThreadName", "false")
         // Forward every "-Pgaiasky.*" to the application: -D on the Gradle command line only sets
         // the property on the daemon, not on this forked JVM.
-        project.properties.keys
-            .filter { it.startsWith("gaiasky.") }
-            .forEach { systemProperty(it, project.property(it).toString()) }
+        project.providers.gradlePropertiesPrefixedBy("gaiasky.").get()
+            .forEach { (key, value) -> systemProperty(key, value) }
 
         minHeapSize = "3g"
         maxHeapSize = "6g"
@@ -396,28 +396,28 @@ tasks.register("dist") {
     }
 }
 
-tasks.register("createTar") {
+tasks.register<Tar>("createTar") {
     dependsOn("dist")
-    doLast {
-        val pDir = coreExtra("packageDir") as String
-        val dName = coreExtra("distName") as String
-        val rDir = coreExtra("releasesDir") as String
 
-        file(pDir).mkdirs()
-        ant.withGroovyBuilder {
-            "tar"("destfile" to "$pDir/$dName.tar.gz", "compression" to "gzip", "longfile" to "gnu") {
-                "tarfileset"("dir" to rDir) {
-                    "include"("name" to "$dName/**")
-                    "exclude"("name" to "$dName/AppRun")
-                    "exclude"("name" to "$dName/gaiasky-appimage.desktop")
-                }
-                "tarfileset"("dir" to rDir, "filemode" to "755") {
-                    "include"("name" to "$dName/gaiasky")
-                }
-            }
-            "checksum"("file" to file("$pDir/$dName.tar.gz"), "algorithm" to "md5", "todir" to pDir)
-            "checksum"("file" to file("$pDir/$dName.tar.gz"), "algorithm" to "sha-256", "todir" to pDir)
-        }
+    val pDir = coreExtra("packageDir") as String
+    val dName = coreExtra("distName") as String
+    val rDir = coreExtra("releasesDir") as String
+
+    compression = Compression.GZIP
+    destinationDirectory.set(file(pDir))
+    archiveFileName.set("$dName.tar.gz")
+
+    from(rDir) {
+        include("$dName/**")
+        exclude("$dName/AppRun", "$dName/gaiasky-appimage.desktop")
+        filesMatching("$dName/gaiasky") { permissions { unix("755") } }
+    }
+
+    // Declared so that deleting the checksums (pack does) makes the task re-run instead of going UP-TO-DATE.
+    outputs.files(file("$pDir/$dName.tar.gz.md5"), file("$pDir/$dName.tar.gz.sha-256"))
+
+    doLast {
+        writeChecksums(file("$pDir/$dName.tar.gz"), file(pDir))
     }
 }
 
@@ -482,6 +482,21 @@ tasks.register<Copy>("downloadAndExtractJRE") {
 
 fun buildTime(): Date = Date()
 
+/** Writes `<file>.md5` and `<file>.sha-256` next to [target], same layout the Ant checksum task produced. */
+fun writeChecksums(target: File, dir: File) {
+    listOf("md5" to "MD5", "sha-256" to "SHA-256").forEach { (ext, algo) ->
+        val digest = MessageDigest.getInstance(algo).digest(target.readBytes())
+        File(dir, "${target.name}.$ext").writeText(digest.joinToString("") { "%02x".format(it) } + "\n")
+    }
+}
+
+/** Replaces all occurrences of each token in [target], like Ant's `replace` task. */
+fun replaceTokens(target: File, vararg pairs: Pair<String, String>) {
+    var text = target.readText()
+    pairs.forEach { (token, value) -> text = text.replace(token, value) }
+    target.writeText(text)
+}
+
 fun getVersionRevision(tagRev: String): Pair<String, String> {
     var tagVersion = tagRev.substringBeforeLast(".")
     var tagRevision = "1"
@@ -535,10 +550,7 @@ tasks.register("createAppImage") {
             environment = mapOf("ARCH" to "x86_64")
         }
 
-        ant.withGroovyBuilder {
-            "checksum"("file" to file("$pDir/$appImgName"), "algorithm" to "md5", "todir" to pDir)
-            "checksum"("file" to file("$pDir/$appImgName"), "algorithm" to "sha-256", "todir" to pDir)
-        }
+        writeChecksums(file("$pDir/$appImgName"), file(pDir))
     }
 }
 
@@ -574,13 +586,12 @@ tasks.register("createArch") {
 
         val (tagVersion, tagRevision) = getVersionRevision(tagRev)
 
-        ant.withGroovyBuilder {
-            "replace"("file" to "$packageDir/arch/PKGBUILD", "token" to "@version.revision@", "value" to tagRev)
-            "replace"("file" to "$packageDir/arch/PKGBUILD", "token" to "@version@", "value" to tagVersion)
-            "replace"("file" to "$packageDir/arch/PKGBUILD", "token" to "@revision@", "value" to tagRevision)
-            "replace"("file" to "$packageDir/arch/PKGBUILD", "token" to "@md5checksum@", "value" to md5Tar)
-            "replace"("file" to "$packageDir/arch/PKGBUILD", "token" to "@sha256checksum@", "value" to sha256Tar)
-        }
+        replaceTokens(file("$packageDir/arch/PKGBUILD"),
+            "@version.revision@" to tagRev,
+            "@version@" to tagVersion,
+            "@revision@" to tagRevision,
+            "@md5checksum@" to md5Tar,
+            "@sha256checksum@" to sha256Tar)
     }
 }
 
@@ -611,11 +622,10 @@ tasks.register("createDebian") {
 
         val (tagVersion, tagRevision) = getVersionRevision(tagRev)
 
-        ant.withGroovyBuilder {
-            "replace"("file" to "$packageDir/debian/changelog", "token" to "@version@", "value" to "$tagVersion-$tagRevision")
-            "replace"("file" to "$packageDir/debian/changelog", "token" to "@changelog@", "value" to notesStr)
-            "replace"("file" to "$packageDir/debian/changelog", "token" to "@date@", "value" to buildTime().toString())
-        }
+        replaceTokens(file("$packageDir/debian/changelog"),
+            "@version@" to "$tagVersion-$tagRevision",
+            "@changelog@" to notesStr,
+            "@date@" to buildTime().toString())
 
         copy {
             from("$distDir/README.md", "$distDir/gaiasky.6.gz")
@@ -645,11 +655,10 @@ tasks.register("prepareInstall4jScript") {
             rename { it.replace("template.install4j", "$distName.install4j") }
         }
 
-        ant.withGroovyBuilder {
-            "replace"("file" to "$packageDir/$distName.install4j", "token" to "@gs-release-folder@", "value" to distDir)
-            "replace"("file" to "$packageDir/$distName.install4j", "token" to "@gs-git-folder@", "value" to baseDir.absolutePath)
-            "replace"("file" to "$packageDir/$distName.install4j", "token" to "@version-tag@", "value" to tag)
-        }
+        replaceTokens(file("$packageDir/$distName.install4j"),
+            "@gs-release-folder@" to distDir,
+            "@gs-git-folder@" to baseDir.absolutePath,
+            "@version-tag@" to tag)
     }
 }
 
