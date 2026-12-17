@@ -191,6 +191,23 @@ tasks.register<JavaExec>("runI18nFormatter") {
     mainClass.set("gaiasky.desktop.util.I18nFormatter")
 }
 
+tasks.register<JavaExec>("tectonicBake") {
+    group = "Gaia Sky"
+    description = "Bakes a procedurally generated tectonic planet as equirectangular PNG layer files. Pass generator options with --args='...'; no options prints the usage."
+    mainClass.set("gaiasky.util.procedural.tectonic.TectonicBake")
+    classpath = project.sourceSets.main.get().runtimeClasspath
+    workingDir = workDir
+    maxHeapSize = "4g"
+    standardInput = System.`in`
+    doFirst {
+        if (args.isNullOrEmpty()) {
+            println("tectonicBake: no options given, printing the usage. " +
+                    "Pass options with --args='--seed terra-1 --res 1024 --scale 2'.\n")
+            args = listOf("--help")
+        }
+    }
+}
+
 tasks.register("createDistDir") {
     description = "Creates the dist/ directory."
     doLast {
