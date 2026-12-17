@@ -601,6 +601,13 @@ void main() {
     vec3 finalAmbient = (ambient * ambientOcclusion) * (vec3(1.0) - F_env);
     vec3 finalReflection = reflectionColor * ambientOcclusion;
 
+    // Ambient specular: metals have no diffuse response, so without a bright
+    // environment they stay black. Stand-in for IBL, scaled by the metal's F0.
+    vec3 ambientSpecular = vec3(0.0);
+    #ifdef metallicFlag
+        ambientSpecular = diffuse.rgb * (ambient * ambientOcclusion) * metallicValue;
+    #endif // metallicFlag
+
     // Diffuse scattering
     #ifdef diffuseScatteringColorFlag
         vec3 baseScattering = diffuse.rgb * fetchColorDiffuseScattering() * ambientOcclusion;
@@ -626,6 +633,7 @@ void main() {
                               (specularColor * selfShadow) +
                               shadedScattering +
                               ambientTerm +
+                              ambientSpecular +
                               finalReflection;
     vec3 surfaceEmission = shadowColor + emissive.rgb;
 
