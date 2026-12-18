@@ -263,7 +263,6 @@ public final class TectonicSim {
 
         /* ---- 3.2 plate map at t=0: domain-warped Voronoi ---- */
         int[] plate0 = new int[N];
-        double[][] seedsF = seeds;
         List<int[]> areaParts = Collections.synchronizedList(new ArrayList<>());
         Par.range(N, (i0, i1) -> {
             int[] lArea = new int[PC];
@@ -285,7 +284,7 @@ public final class TectonicSim {
             int best = 0;
             double bestDot = -2;
             for (int k = 0; k < PC; k++) {
-                double[] sd = seedsF[k];
+                double[] sd = seeds[k];
                 double dot = wx * sd[0] + wy * sd[1] + wz * sd[2];
                 if (dot > bestDot) {
                     bestDot = dot;
@@ -601,12 +600,11 @@ public final class TectonicSim {
         }
 
         /* ---- 4.5 isostasy ---- */
-        double detKIso = detK;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 if (s.crust[i] == TectonicLayout.OCEANIC) {
                     double target = oceanDepthForAge(s.age[i])
-                            + 200 * s.detailFineM[s.src[i]] * detKIso
+                            + 200 * s.detailFineM[s.src[i]] * detK
                             * (0.55 + 0.45 * FastMath.exp(-s.age[i] / 60));
                     double above = s.elev[i] - target;
                     s.elev[i] = (float) (s.elev[i] + (target - s.elev[i]) * (above > 900 ? 0.006 : 0.055));
@@ -627,14 +625,6 @@ public final class TectonicSim {
 
         writeBackElevation(s);
         s.stepCount++;
-    }
-
-    /** Runs the whole tectonic span, as the reference does before switching to climate. */
-    public void runTectonics() {
-        generate();
-        int steps = s.params.tectonicSteps();
-        for (int i = 0; i < steps; i++) step();
-        s.stage = "climate";
     }
 
     /* =====================================================================
@@ -864,10 +854,9 @@ public final class TectonicSim {
     }
 
     /** Tear one suture open and shove the two halves apart. */
-    private boolean riftSuture(int a, int b) {
+    private void riftSuture(int a, int b) {
         int PC = s.plateCount;
         TectonicRng.StreamJava rng = s.rng;
-        final int cool = 70;
 
         cutSuture(a, b);
         int[] root = buildAssemblies(TectonicParams.WELD_BOND);
@@ -906,7 +895,7 @@ public final class TectonicSim {
             if (tgt == ca) ma += m;
             else mb += m;
         }
-        if (ma <= 0 || mb <= 0) return false;
+        if (ma <= 0 || mb <= 0) return;
 
         double nx = ca[1] * cb[2] - ca[2] * cb[1];
         double ny = ca[2] * cb[0] - ca[0] * cb[2];
@@ -947,8 +936,7 @@ public final class TectonicSim {
         }
 
         s.riftLog.add(new int[]{(int) (s.stepCount * TectonicParams.DT_MYR), a, b});
-        if (s.riftLog.size() > 64) s.riftLog.remove(0);
-        return true;
+        if (s.riftLog.size() > 64) s.riftLog.removeFirst();
     }
 
     private void cutSuture(int i, int j) {
@@ -1247,9 +1235,9 @@ public final class TectonicSim {
         for (int k = 0; k < TectonicLayout.MAX_PLATES; k++) {
             double l = hypot3(s.plateCentroid[3 * k], s.plateCentroid[3 * k + 1], s.plateCentroid[3 * k + 2]);
             if (l > 1e-9) {
-                s.plateCentroid[3 * k] /= l;
-                s.plateCentroid[3 * k + 1] /= l;
-                s.plateCentroid[3 * k + 2] /= l;
+                s.plateCentroid[3 * k] = (float) (s.plateCentroid[3 * k] / l);
+                s.plateCentroid[3 * k + 1] = (float) (s.plateCentroid[3 * k + 1] / l);
+                s.plateCentroid[3 * k + 2] = (float) (s.plateCentroid[3 * k + 2] / l);
             } else if (k < s.plates.size()) {
                 double[] sd = s.plates.get(k).seed;
                 s.plateCentroid[3 * k] = (float) sd[0];
