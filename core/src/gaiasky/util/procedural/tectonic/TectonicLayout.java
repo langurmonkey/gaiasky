@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 /**
  * Grid shapes, material atlas indexing, flag packing and RNG salts of the tectonic planet
  * generator.
@@ -44,15 +46,15 @@ public final class TectonicLayout {
     public static final int F_RIVER = 1 << 8;
     public static final int F_LAKE = 1 << 9;
 
-    private static final double FOUR_OVER_PI = 4.0 / Math.PI;
-    private static final double PI_OVER_FOUR = Math.PI / 4.0;
+    private static final double FOUR_OVER_PI = 4.0 / FastMath.PI;
+    private static final double PI_OVER_FOUR = FastMath.PI / 4.0;
 
     /** Samples of atan on [0, 1] for the table-driven warp of {@link CubeMap#dirToMat}. */
     private static final int ATAN_SAMPLES = 4096;
     private static final double[] ATAN_LUT = new double[ATAN_SAMPLES + 1];
 
     static {
-        for (int k = 0; k <= ATAN_SAMPLES; k++) ATAN_LUT[k] = Math.atan((double) k / ATAN_SAMPLES);
+        for (int k = 0; k <= ATAN_SAMPLES; k++) ATAN_LUT[k] = FastMath.atan((double) k / ATAN_SAMPLES);
     }
 
     private TectonicLayout() {
@@ -72,7 +74,7 @@ public final class TectonicLayout {
             this.face = face;
             this.edge = new double[face + 1];
             for (int j = 0; j <= face; j++) {
-                edge[j] = Math.tan((((double) j / face) * 2 - 1) * PI_OVER_FOUR);
+                edge[j] = FastMath.tan((((double) j / face) * 2 - 1) * PI_OVER_FOUR);
             }
         }
 
@@ -84,8 +86,8 @@ public final class TectonicLayout {
          * that lands within rounding distance of an edge.
          */
         int cell(double t) {
-            final double a = t < 0 ? -t : t;
-            final double s = a * ATAN_SAMPLES;
+            double a = t < 0 ? -t : t;
+            double s = a * ATAN_SAMPLES;
             int k = (int) s;
             if (k >= ATAN_SAMPLES) k = ATAN_SAMPLES - 1;
             double ang = ATAN_LUT[k] + (ATAN_LUT[k + 1] - ATAN_LUT[k]) * (s - k);
@@ -100,9 +102,9 @@ public final class TectonicLayout {
 
         /** Maps a unit direction to a material cell, as {@link #dirToMat(int, double, double, double)}. */
         public int dirToMat(double x, double y, double z) {
-            final double ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
-            final int f;
-            final double u, v, m;
+            double ax = FastMath.abs(x), ay = FastMath.abs(y), az = FastMath.abs(z);
+            int f;
+            double u, v, m;
             if (ax >= ay && ax >= az) {
                 m = ax;
                 if (x > 0) {
@@ -160,7 +162,7 @@ public final class TectonicLayout {
 
     /** Side of one face of a plate's cubed-sphere material frame. */
     public static int materialFace(int resolution) {
-        return Math.max(16, Math.round(resolution / 3.2f));
+        return FastMath.max(16, FastMath.round(resolution / 3.2f));
     }
 
     /** Cells in one cubed-sphere material frame (six faces). */
@@ -203,8 +205,8 @@ public final class TectonicLayout {
         int face = m / FF;
         int rem = m - face * FF;
         int iv = rem / materialFace, iu = rem - iv * materialFace;
-        double u = Math.tan((((iu + 0.5) / materialFace) * 2 - 1) * PI_OVER_FOUR);
-        double v = Math.tan((((iv + 0.5) / materialFace) * 2 - 1) * PI_OVER_FOUR);
+        double u = FastMath.tan((((iu + 0.5) / materialFace) * 2 - 1) * PI_OVER_FOUR);
+        double v = FastMath.tan((((iv + 0.5) / materialFace) * 2 - 1) * PI_OVER_FOUR);
         double x, y, z;
         switch (face) {
             case 0 -> { x = 1; y = v; z = -u; }
@@ -214,7 +216,7 @@ public final class TectonicLayout {
             case 4 -> { x = u; y = v; z = 1; }
             default -> { x = -u; y = v; z = -1; }
         }
-        double len = Math.sqrt(x * x + y * y + z * z);
+        double len = FastMath.sqrt(x * x + y * y + z * z);
         out[0] = x / len;
         out[1] = y / len;
         out[2] = z / len;

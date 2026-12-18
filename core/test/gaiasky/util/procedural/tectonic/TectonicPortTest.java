@@ -247,7 +247,7 @@ public class TectonicPortTest {
         for (int i = 0; i < sim.s.N; i++) {
             Assert.assertTrue("elevation within bounds: " + sim.s.elev[i],
                     sim.s.elev[i] >= TectonicParams.MIN_ELEV && sim.s.elev[i] <= TectonicParams.MAX_ELEV);
-            Assert.assertTrue("owner is a real plate", sim.s.owner[i] >= 0 && sim.s.owner[i] < sim.s.plateCount);
+            Assert.assertTrue("owner is a real plate", sim.s.plate[i] >= 0 && sim.s.plate[i] < sim.s.plateCount);
             Assert.assertTrue("source material cell is in range", sim.s.src[i] >= 0 && sim.s.src[i] < sim.s.M);
         }
         boolean sawBoundary = false;

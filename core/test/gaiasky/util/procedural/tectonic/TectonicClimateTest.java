@@ -347,7 +347,7 @@ public class TectonicClimateTest {
 
         Assert.assertEquals("same grid", ser.N, par.N);
         Assert.assertArrayEquals("elevation", ser.elev, par.elev, 0f);
-        Assert.assertArrayEquals("owner", ser.owner, par.owner);
+        Assert.assertArrayEquals("owner", ser.plate, par.plate);
         Assert.assertArrayEquals("age", ser.age, par.age, 0f);
         Assert.assertArrayEquals("crust", ser.crust, par.crust);
         Assert.assertArrayEquals("boundary type", ser.bType, par.bType);

@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 /**
  * CPU implementation of the refinement pass that
  * takes the finished coarse planet to the output resolution, gives it the fractal detail the
@@ -25,10 +27,10 @@ public final class TectonicRefine {
     private double sampleBilinear(float[] arr, double fx, double fy) {
         if (fy < 0) fy = 0;
         else if (fy > SH - 1.001) fy = SH - 1.001;
-        int x0 = (int) Math.floor(fx), y0 = (int) Math.floor(fy);
+        int x0 = (int) FastMath.floor(fx), y0 = (int) FastMath.floor(fy);
         double tx = fx - x0, ty = fy - y0;
         int x0w = wrapX(x0), x1w = wrapX(x0 + 1);
-        int y1 = Math.min(SH - 1, y0 + 1);
+        int y1 = FastMath.min(SH - 1, y0 + 1);
         double a = arr[y0 * SW + x0w], b = arr[y0 * SW + x1w];
         double c = arr[y1 * SW + x0w], d = arr[y1 * SW + x1w];
         return Noise.lerp(Noise.lerp(a, b, tx), Noise.lerp(c, d, tx), ty);
@@ -47,7 +49,7 @@ public final class TectonicRefine {
                     double fx = (x + 0.5) * SW / W - 0.5;
                     if (nearest) {
                         int yy = (int) Noise.clamp(Math.round(fy), 0, SH - 1);
-                        int xx = (int) Math.round(fx) % SW;
+                        int xx = (int) FastMath.round(fx) % SW;
                         if (xx < 0) xx += SW;
                         dstArr[y * W + x] = srcArr[yy * SW + xx];
                     } else {
@@ -65,7 +67,7 @@ public final class TectonicRefine {
                 int yy = (int) Noise.clamp(Math.round(fy), 0, SH - 1);
                 for (int x = 0; x < W; x++) {
                     double fx = (x + 0.5) * SW / W - 0.5;
-                    int xx = (int) Math.round(fx) % SW;
+                    int xx = (int) FastMath.round(fx) % SW;
                     if (xx < 0) xx += SW;
                     dstArr[y * W + x] = srcArr[yy * SW + xx];
                 }
@@ -75,13 +77,13 @@ public final class TectonicRefine {
 
     /** Adds the scales the tectonic grid was too coarse to represent. */
     private static void addFractalDetail(PlanetState pl, int coarseW) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int seed = pl.seedNum + 8100;
-        final double detK = 0.35 + pl.params.detail / 100.0;
-        final double base = coarseW * 0.45;
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int seed = pl.seedNum + 8100;
+        double detK = 0.35 + pl.params.detail / 100.0;
+        double base = coarseW * 0.45;
 
-        final float[] relief = pl.tmpA;
+        float[] relief = pl.tmpA;
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
                 for (int x = 0; x < W; x++) {
@@ -90,7 +92,7 @@ public final class TectonicRefine {
                     double w = pl.elev[y * W + (x > 0 ? x - 1 : W - 1)];
                     double so = pl.elev[(y + 1 < H ? y + 1 : H - 1) * W + x];
                     double no = pl.elev[(y > 0 ? y - 1 : 0) * W + x];
-                    relief[i] = (float) Math.hypot(e - w, so - no);
+                    relief[i] = (float) FastMath.hypot(e - w, so - no);
                 }
             }
         });
@@ -106,8 +108,8 @@ public final class TectonicRefine {
             double rough = land ? r / (r + 380) : 0;
 
             double grainAmp = land
-                    ? (46 + Math.min(240, r * 0.16)) * detK * (1 - 0.55 * rough)
-                    : (12 + Math.min(110, r * 0.10)) * detK;
+                    ? (46 + FastMath.min(240, r * 0.16)) * detK * (1 - 0.55 * rough)
+                    : (12 + FastMath.min(110, r * 0.10)) * detK;
 
             double d = Noise.fbm3(vx * base, vy * base, vz * base, seed, 4, 2.13, 0.52) * grainAmp;
 
@@ -116,14 +118,14 @@ public final class TectonicRefine {
                         seed + 31, 5, 2.07, 0.55);
                 double rg2 = Noise.ridged3(vx * base * 0.62, vy * base * 0.62, vz * base * 0.62,
                         seed + 53, 3, 2.20, 0.50);
-                double crest = Math.pow(Math.max(0, rg1), 2.1) * 0.72
-                        + Math.pow(Math.max(0, rg2), 2.4) * 0.28;
-                d += (crest - 0.26) * (260 + Math.min(1400, r)) * detK * rough;
+                double crest = FastMath.pow(Math.max(0, rg1), 2.1) * 0.72
+                        + FastMath.pow(Math.max(0, rg2), 2.4) * 0.28;
+                d += (crest - 0.26) * (260 + FastMath.min(1400, r)) * detK * rough;
             }
 
             /* blocky staircase shores, turned into bays, headlands and islets */
             double dz = (h - sea) / 240.0;
-            double coast = Math.exp(-dz * dz);
+            double coast = FastMath.exp(-dz * dz);
             if (coast > 0.01) {
                 d += Noise.fbm3(vx * base * 1.8, vy * base * 1.8, vz * base * 1.8, seed + 77, 4, 2.2, 0.5)
                         * 135 * coast * detK;
@@ -136,8 +138,8 @@ public final class TectonicRefine {
 
     /** Builds a fine-grained planet from a finished coarse one. */
     public static PlanetState refinePlanet(PlanetState src, int newW) {
-        final TectonicParams params = src.params.copyWithResolution(newW);
-        final PlanetState out = PlanetState.light(params);
+        TectonicParams params = src.params.copyWithResolution(newW);
+        PlanetState out = PlanetState.light(params);
         TectonicSim.buildGeometry(out);
 
         out.seedNum = src.seedNum;
@@ -145,14 +147,14 @@ public final class TectonicRefine {
         out.stepCount = src.stepCount;
         out.plates.addAll(src.plates);
         out.hotspotCount = src.hotspotCount;
-        System.arraycopy(src.hotspotDir, 0, out.hotspotDir, 0, Math.min(src.hotspotDir.length, out.hotspotDir.length));
+        System.arraycopy(src.hotspotDir, 0, out.hotspotDir, 0, FastMath.min(src.hotspotDir.length, out.hotspotDir.length));
         System.arraycopy(src.hotspotStrength, 0, out.hotspotStrength, 0,
-                Math.min(src.hotspotStrength.length, out.hotspotStrength.length));
+                         FastMath.min(src.hotspotStrength.length, out.hotspotStrength.length));
         out.stage = "complete";
         out.curRef = src.curRef;
         out.riftLog.addAll(src.riftLog);
 
-        final int W = out.W, H = out.H, N = out.N;
+        int W = out.W, H = out.H, N = out.N;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 double vx = out.dir[3 * i], vy = out.dir[3 * i + 1], vz = out.dir[3 * i + 2];
@@ -163,7 +165,7 @@ public final class TectonicRefine {
             }
         });
 
-        final TectonicRefine r = new TectonicRefine(src);
+        TectonicRefine r = new TectonicRefine(src);
         r.resampleFloat(src.elev, W, H, out.elev, false);
         r.resampleFloat(src.age, W, H, out.age, false);
         r.resampleFloat(src.temp, W, H, out.temp, false);
@@ -175,12 +177,12 @@ public final class TectonicRefine {
         r.resampleFloat(src.precip, W, H, out.precip, false);
         r.resampleFloat(src.bRate, W, H, out.bRate, false);
         r.resampleInt(src.crust, W, H, out.crust);
-        r.resampleInt(src.owner, W, H, out.owner);
+        r.resampleInt(src.plate, W, H, out.plate);
         r.resampleInt(src.bType, W, H, out.bType);
         r.resampleInt(src.bDist, W, H, out.bDist);
 
         /* keep the smooth surface so temperature can be corrected for the added detail */
-        final float[] smooth = out.elev.clone();
+        float[] smooth = out.elev.clone();
         addFractalDetail(out, src.W);
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {

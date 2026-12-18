@@ -14,7 +14,7 @@ package gaiasky.util.procedural.tectonic;
  * the reference; there are only a few dozen of them per step.
  */
 public final class Plate {
-    /** Angular velocity vector: direction is the Euler pole, length is the turn rate. */
+    /** Angular velocity vector: direction is the Euler pole, length is the turn rate or speed. Encodes current plate motion. */
     public final double[] omega = new double[3];
     /** Euler pole the mantle wants, and the speed it wants. */
     public final double[] drive = new double[3];

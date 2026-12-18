@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -47,13 +49,13 @@ final class Par {
      */
     static int cores() {
         if (Boolean.getBoolean("gaiasky.tectonic.serial")) return 1;
-        return Math.max(1, Runtime.getRuntime().availableProcessors());
+        return FastMath.max(1, Runtime.getRuntime().availableProcessors());
     }
 
     /** Runs {@code body} over disjoint ranges covering [0, n), in parallel. */
     static void range(int n, Range body) {
         if (n <= 0) return;
-        final int chunks = Math.min(n, cores() * CHUNKS_PER_CORE);
+        int chunks = FastMath.min(n, cores() * CHUNKS_PER_CORE);
         if (chunks <= 1 || cores() <= 1) {
             body.run(0, n);
             return;
@@ -81,7 +83,7 @@ final class Par {
      */
     static void redBlack(int W, int H, int iterations, ColourOp op) {
         if (iterations <= 0 || H < 3) return;
-        final int threads = cores();
+        int threads = cores();
         if (threads <= 1) {
             for (int it = 0; it < iterations; it++) {
                 for (int c = 0; c < 2; c++) {
@@ -93,34 +95,36 @@ final class Par {
             return;
         }
 
-        final int rows = H - 2;
-        final int parties = Math.min(threads, Math.max(1, rows));
-        final CyclicBarrier barrier = new CyclicBarrier(parties);
-        final ExecutorService pool = Executors.newFixedThreadPool(parties);
-        final List<Future<?>> futures = new ArrayList<>(parties);
-        for (int t = 0; t < parties; t++) {
-            final int from = 1 + (int) ((long) t * rows / parties);
-            final int to = 1 + (int) ((long) (t + 1) * rows / parties);
-            futures.add(pool.submit(() -> {
-                try {
-                    for (int it = 0; it < iterations; it++) {
-                        for (int c = 0; c < 2; c++) {
-                            for (int y = from; y < to; y++) {
-                                final int row = y * W;
-                                for (int x = c ^ (y & 1); x < W; x += 2) op.at(x, y, row + x, c);
+        int rows = H - 2;
+        int parties = FastMath.min(threads, FastMath.max(1, rows));
+        CyclicBarrier barrier = new CyclicBarrier(parties);
+        List<Future<?>> futures;
+        try (ExecutorService pool = Executors.newFixedThreadPool(parties)) {
+            futures = new ArrayList<>(parties);
+            for (int t = 0; t < parties; t++) {
+                int from = 1 + (int) ((long) t * rows / parties);
+                int to = 1 + (int) ((long) (t + 1) * rows / parties);
+                futures.add(pool.submit(() -> {
+                    try {
+                        for (int it = 0; it < iterations; it++) {
+                            for (int c = 0; c < 2; c++) {
+                                for (int y = from; y < to; y++) {
+                                    int row = y * W;
+                                    for (int x = c ^ (y & 1); x < W; x += 2) op.at(x, y, row + x, c);
+                                }
+                                barrier.await();
                             }
-                            barrier.await();
                         }
+                    } catch (Throwable e) {
+                        /* Break the barrier so the other parties do not wait forever. */
+                        barrier.reset();
+                        throw e;
                     }
-                } catch (Throwable e) {
-                    /* Break the barrier so the other parties do not wait forever. */
-                    barrier.reset();
-                    throw e;
-                }
-                return null;
-            }));
+                    return null;
+                }));
+            }
+            pool.shutdown();
         }
-        pool.shutdown();
         try {
             for (Future<?> f : futures) f.get();
         } catch (InterruptedException e) {

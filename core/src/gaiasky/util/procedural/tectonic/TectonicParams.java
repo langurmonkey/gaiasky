@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 /**
  * Parameters of the tectonic planet generator.
  */
@@ -23,7 +25,7 @@ public final class TectonicParams {
     /** Contact area (cells) before a collision starts to fuse. */
     public static final double WELD_MIN_CONTACT = 150.0;
     /** A typical plate speed, rad/Myr. */
-    public static final double REF_RATE = 0.35 * Math.PI / 180.0;
+    public static final double REF_RATE = 0.35 * FastMath.PI / 180.0;
 
     public String seed = "terra-1";
     public int resolution = 512;
@@ -52,7 +54,7 @@ public final class TectonicParams {
 
     /** Number of tectonic steps the reference runs before switching to climate. */
     public int tectonicSteps() {
-        return (int) Math.floor(tectonicSpan / DT_MYR);
+        return (int) FastMath.floor(tectonicSpan / DT_MYR);
     }
 
     /** Copy of these parameters with a different grid resolution, as the refinement pass needs. */

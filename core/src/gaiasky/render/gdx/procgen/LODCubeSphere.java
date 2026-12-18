@@ -310,7 +310,7 @@ public class LODCubeSphere {
             for (Vector3D samplePoint : samplePoints) {
                 Vector3D mapped = new Vector3D(samplePoint);
                 map(mapped);
-                radius = Math.max(radius, mapped.dst(sphereCenter));
+                radius = FastMath.max(radius, mapped.dst(sphereCenter));
             }
             return radius;
         }
@@ -406,9 +406,9 @@ public class LODCubeSphere {
         static void map(Vector3D p) {
             double x = p.x, y = p.y, z = p.z;
             double x2 = x * x, y2 = y * y, z2 = z * z;
-            double sx = x * Math.sqrt(1.0 - y2 / 2.0 - z2 / 2.0 + y2 * z2 / 3.0);
-            double sy = y * Math.sqrt(1.0 - x2 / 2.0 - z2 / 2.0 + x2 * z2 / 3.0);
-            double sz = z * Math.sqrt(1.0 - x2 / 2.0 - y2 / 2.0 + x2 * y2 / 3.0);
+            double sx = x * FastMath.sqrt(1.0 - y2 / 2.0 - z2 / 2.0 + y2 * z2 / 3.0);
+            double sy = y * FastMath.sqrt(1.0 - x2 / 2.0 - z2 / 2.0 + x2 * z2 / 3.0);
+            double sz = z * FastMath.sqrt(1.0 - x2 / 2.0 - y2 / 2.0 + x2 * y2 / 3.0);
             p.set(sx, sy, sz);
         }
 
@@ -474,9 +474,9 @@ public class LODCubeSphere {
                     normal.set(pos).nor();
 
                     // UV from spherical projection (matching CubeSphereCreator).
-                    float lon = (float) Math.atan2(normal.z, normal.x);
+                    float lon = (float) FastMath.atan2(normal.z, normal.x);
                     if (lon < 0) lon += MathUtils.PI2;
-                    float colat = (float) Math.acos(MathUtils.clamp(normal.y, -1f, 1f));
+                    float colat = (float) FastMath.acos(MathUtils.clamp(normal.y, -1f, 1f));
                     uv.set(1f - lon / MathUtils.PI2, colat / MathUtils.PI);
 
                     // Tangent = westward (U direction) = cross(Y, normal).

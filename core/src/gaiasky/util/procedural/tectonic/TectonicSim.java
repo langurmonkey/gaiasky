@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -21,8 +23,8 @@ public final class TectonicSim {
     private static final int[] NB8X = {1, -1, 0, 0, 1, 1, -1, -1};
     private static final int[] NB8Y = {0, 0, 1, -1, 1, -1, 1, -1};
 
-    private static final double INV_PI = 1.0 / Math.PI;
-    private static final double INV_2PI = 1.0 / (2.0 * Math.PI);
+    private static final double INV_PI = 1.0 / FastMath.PI;
+    private static final double INV_2PI = 1.0 / (2.0 * FastMath.PI);
 
     public final PlanetState s;
 
@@ -62,22 +64,22 @@ public final class TectonicSim {
             }
         }
         for (int y = 0; y < H; y++) {
-            double lat = (0.5 - (y + 0.5) / H) * Math.PI;
+            double lat = (0.5 - (y + 0.5) / H) * FastMath.PI;
             s.latRad[y] = (float) lat;
-            s.cosLat[y] = (float) Math.cos(lat);
-            double cl = Math.cos(lat), sl = Math.sin(lat);
+            s.cosLat[y] = (float) FastMath.cos(lat);
+            double cl = FastMath.cos(lat), sl = FastMath.sin(lat);
             for (int x = 0; x < W; x++) {
-                double lon = ((x + 0.5) / W) * 2 * Math.PI - Math.PI;
+                double lon = ((x + 0.5) / W) * 2 * FastMath.PI - FastMath.PI;
                 int i = (y * W + x) * 3;
-                s.dir[i] = (float) (cl * Math.cos(lon));
-                s.dir[i + 1] = (float) (cl * Math.sin(lon));
+                s.dir[i] = (float) (cl * FastMath.cos(lon));
+                s.dir[i + 1] = (float) (cl * FastMath.sin(lon));
                 s.dir[i + 2] = (float) sl;
             }
         }
         // Rain belts used while the plates are still moving: fixed in world space,
         // so the continents drift through them.
         for (int y = 0; y < H; y++) {
-            double a = Math.abs(s.latRad[y] * 180.0 / Math.PI);
+            double a = FastMath.abs(s.latRad[y] * 180.0 / FastMath.PI);
             double belt;
             if (a < 12) belt = 1.65;
             else if (a < 32) belt = Noise.lerp(1.55, 0.42, Noise.smoothstep((a - 12) / 20));
@@ -110,14 +112,14 @@ public final class TectonicSim {
         double[] d = mnD, t1 = mnT1, t2 = mnT2;
         matToDir(m, d);
         double ax = 0, ay = 0, az = 0;
-        double adx = Math.abs(d[0]), ady = Math.abs(d[1]), adz = Math.abs(d[2]);
+        double adx = FastMath.abs(d[0]), ady = FastMath.abs(d[1]), adz = FastMath.abs(d[2]);
         if (adx <= ady && adx <= adz) ax = 1;
         else if (ady <= adz) ay = 1;
         else az = 1;
         t1[0] = ay * d[2] - az * d[1];
         t1[1] = az * d[0] - ax * d[2];
         t1[2] = ax * d[1] - ay * d[0];
-        double l = Math.sqrt(t1[0] * t1[0] + t1[1] * t1[1] + t1[2] * t1[2]);
+        double l = FastMath.sqrt(t1[0] * t1[0] + t1[1] * t1[1] + t1[2] * t1[2]);
         if (l == 0) l = 1;
         t1[0] /= l;
         t1[1] /= l;
@@ -148,9 +150,9 @@ public final class TectonicSim {
 
     private int dirToIndex(double x, double y, double z) {
         int W = s.W, H = s.H;
-        double lat = Math.asin(z < -1 ? -1 : (z > 1 ? 1 : z));
-        double lon = Math.atan2(y, x);
-        int gx = (int) ((lon + Math.PI) * INV_2PI * W);
+        double lat = FastMath.asin(z < -1 ? -1 : (z > 1 ? 1 : z));
+        double lon = FastMath.atan2(y, x);
+        int gx = (int) ((lon + FastMath.PI) * INV_2PI * W);
         if (gx < 0) gx = 0;
         else if (gx >= W) gx = W - 1;
         int gy = (int) ((0.5 - lat * INV_PI) * H);
@@ -170,7 +172,7 @@ public final class TectonicSim {
      * ===================================================================== */
 
     private static double[] quatFromAxisAngle(double ax, double ay, double az, double ang) {
-        double h = ang * 0.5, sn = Math.sin(h);
+        double h = ang * 0.5, sn = FastMath.sin(h);
         return new double[]{Math.cos(h), ax * sn, ay * sn, az * sn};
     }
 
@@ -185,7 +187,7 @@ public final class TectonicSim {
     }
 
     private static void quatNormalize(double[] q) {
-        double m = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+        double m = FastMath.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
         if (m == 0) m = 1;
         q[0] /= m;
         q[1] /= m;
@@ -204,15 +206,15 @@ public final class TectonicSim {
 
     /** Depth of ocean floor as a function of crustal age (half-space cooling). */
     public static double oceanDepthForAge(double ageMyr) {
-        double a = Math.max(0, ageMyr);
+        double a = FastMath.max(0, ageMyr);
         return a < 80
-                ? -2600 - 345 * Math.sqrt(a)
-                : -5685 - 700 * (1 - Math.exp(-(a - 80) / 90));
+                ? -2600 - 345 * FastMath.sqrt(a)
+                : -5685 - 700 * (1 - FastMath.exp(-(a - 80) / 90));
     }
 
-    /** Mirror of {@code Math.hypot(a, b, c)}. */
+    /** Mirror of {@code FastMath.hypot(a, b, c)}. */
     private static double hypot3(double x, double y, double z) {
-        return Math.sqrt(x * x + y * y + z * z);
+        return FastMath.sqrt(x * x + y * y + z * z);
     }
 
     /* =====================================================================
@@ -240,13 +242,13 @@ public final class TectonicSim {
         s.plates.clear();
         double[][] seeds = new double[PC][];
         for (int i = 0; i < PC; i++) {
-            double z = rng.next() * 2 - 1, th = rng.next() * 2 * Math.PI, r = Math.sqrt(1 - z * z);
-            double[] sd = {r * Math.cos(th), r * Math.sin(th), z};
+            double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
+            double[] sd = {r * FastMath.cos(th), r * FastMath.sin(th), z};
             seeds[i] = sd;
-            double pz = rng.next() * 2 - 1, pth = rng.next() * 2 * Math.PI, pr = Math.sqrt(1 - pz * pz);
+            double pz = rng.next() * 2 - 1, pth = rng.next() * 2 * FastMath.PI, pr = FastMath.sqrt(1 - pz * pz);
             double sgn = rng.next() < 0.5 ? -1 : 1;
-            double rate = (0.12 + rng.next() * 0.55) * Math.PI / 180;
-            double dx = pr * Math.cos(pth) * sgn, dy = pr * Math.sin(pth) * sgn, dz = pz * sgn;
+            double rate = (0.12 + rng.next() * 0.55) * FastMath.PI / 180;
+            double dx = pr * FastMath.cos(pth) * sgn, dy = pr * FastMath.sin(pth) * sgn, dz = pz * sgn;
             Plate P = new Plate(i, sd);
             P.omega[0] = dx * rate;
             P.omega[1] = dy * rate;
@@ -260,11 +262,11 @@ public final class TectonicSim {
         }
 
         /* ---- 3.2 plate map at t=0: domain-warped Voronoi ---- */
-        final int[] plate0 = new int[N];
-        final double[][] seedsF = seeds;
-        final List<int[]> areaParts = Collections.synchronizedList(new ArrayList<>());
+        int[] plate0 = new int[N];
+        double[][] seedsF = seeds;
+        List<int[]> areaParts = Collections.synchronizedList(new ArrayList<>());
         Par.range(N, (i0, i1) -> {
-            final int[] lArea = new int[PC];
+            int[] lArea = new int[PC];
             for (int i = i0; i < i1; i++) {
             double vx = s.dir[3 * i], vy = s.dir[3 * i + 1], vz = s.dir[3 * i + 2];
             double w1 = 0.26, w2 = 0.10, w3 = 0.035;
@@ -338,7 +340,7 @@ public final class TectonicSim {
         }
 
         /* ---- 3.5 continental score -> exact land quantile ---- */
-        final float[] score = s.tmpA;
+        float[] score = s.tmpA;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 double vx = s.dir[3 * i], vy = s.dir[3 * i + 1], vz = s.dir[3 * i + 2];
@@ -352,7 +354,7 @@ public final class TectonicSim {
         });
         float[] sorted = score.clone();
         Arrays.sort(sorted);
-        int thrIdx = (int) Math.floor(N * (1 - Noise.clamp(p.continental, 5, 80) / 100.0));
+        int thrIdx = (int) FastMath.floor(N * (1 - Noise.clamp(p.continental, 5, 80) / 100.0));
         if (thrIdx < 0) thrIdx = 0;
         else if (thrIdx > N - 1) thrIdx = N - 1;
         float thr = sorted[thrIdx];
@@ -427,7 +429,7 @@ public final class TectonicSim {
         Arrays.fill(s.elevAll, 0f);
         Arrays.fill(s.ageAll, 0);
         double detK = 0.35 + p.detail / 100.0;
-        final int M = s.M;
+        int M = s.M;
         Par.range(M, (m0, m1) -> {
         for (int m = m0; m < m1; m++) {
             int i = dirToIndex(s.matDir[3 * m], s.matDir[3 * m + 1], s.matDir[3 * m + 2]);
@@ -439,22 +441,22 @@ public final class TectonicSim {
                 s.ageAll[base] = 800;
                 double vx = s.matDir[3 * m], vy = s.matDir[3 * m + 1], vz = s.matDir[3 * m + 2];
 
-                double swell = 210 + 480 * Math.min(1, sc * 2.4);
+                double swell = 210 + 480 * FastMath.min(1, sc * 2.4);
                 double craton = Noise.fbm3(vx * 1.15, vy * 1.15, vz * 1.15, seedNum + 6100, 3, 2.05, 0.55);
                 double cratonic = craton * 900;
                 double pnoise = Noise.fbm3(vx * 2.5, vy * 2.5, vz * 2.5, seedNum + 6200, 3, 2.1, 0.5);
                 double plateau = pnoise > 0.10
-                        ? Noise.smoothstep(Math.min(1, (pnoise - 0.10) / 0.22)) * 850 : 0;
+                        ? Noise.smoothstep(FastMath.min(1, (pnoise - 0.10) / 0.22)) * 850 : 0;
                 double hills = Noise.fbm3(vx * 6.5, vy * 6.5, vz * 6.5, seedNum + 6300, 4, 2.15, 0.5) * 330 * detK;
-                double worn = 520 * Math.pow(Math.max(0, s.detailRidgeM[m] - 0.45), 1.5) * detK;
-                s.elevAll[base] = (float) Math.max(60,
+                double worn = 520 * FastMath.pow(FastMath.max(0, s.detailRidgeM[m] - 0.45), 1.5) * detK;
+                s.elevAll[base] = (float) FastMath.max(60,
                         swell + cratonic + plateau + hills + worn + 170 * s.detailFineM[m] * detK);
             } else {
                 double sc = score[i] - thr;
                 double prox = Noise.clamp((sc + 0.30) / 0.30, 0, 1);
                 int dist = ageDist[i] < 0 ? 40 : ageDist[i];
-                double ageMyr = Math.min(240, dist * 3.4 + 4);
-                double detail = 200 * s.detailFineM[m] * detK * (0.55 + 0.45 * Math.exp(-ageMyr / 60));
+                double ageMyr = FastMath.min(240, dist * 3.4 + 4);
+                double detail = 200 * s.detailFineM[m] * detK * (0.55 + 0.45 * FastMath.exp(-ageMyr / 60));
                 if (prox > 0.55) {
                     s.crustAll[base] = TectonicLayout.CONTINENTAL;
                     s.ageAll[base] = 800;
@@ -473,9 +475,9 @@ public final class TectonicSim {
         /* ---- 3.8 hotspots: fixed in the mantle, plates slide over them ---- */
         s.hotspotCount = (int) Noise.clamp(p.hotspots, 0, 12);
         for (int k = 0; k < s.hotspotCount; k++) {
-            double z = rng.next() * 2 - 1, th = rng.next() * 2 * Math.PI, r = Math.sqrt(1 - z * z);
-            s.hotspotDir[3 * k] = r * Math.cos(th);
-            s.hotspotDir[3 * k + 1] = r * Math.sin(th);
+            double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
+            s.hotspotDir[3 * k] = r * FastMath.cos(th);
+            s.hotspotDir[3 * k + 1] = r * FastMath.sin(th);
             s.hotspotDir[3 * k + 2] = z;
             s.hotspotStrength[k] = 0.55 + rng.next() * 0.85;
         }
@@ -520,18 +522,18 @@ public final class TectonicSim {
         classifyBoundaries();
 
         /* ---- 4.2 age the rock, in the material frames ---- */
-        final int total = s.crustAll.length;
+        int total = s.crustAll.length;
         final int dAge = (int) TectonicParams.DT_MYR;
         Par.range(total, (b0, b1) -> {
             for (int b = b0; b < b1; b++) {
                 if (s.crustAll[b] == TectonicLayout.VOID) continue;
                 int a = s.ageAll[b] + dAge;
-                s.ageAll[b] = Math.min(a, 65000);
+                s.ageAll[b] = FastMath.min(a, 65000);
             }
         });
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
-                s.age[i] = s.ageAll[s.owner[i] * s.M + s.src[i]];
+                s.age[i] = s.ageAll[s.plate[i] * s.M + s.src[i]];
             }
         });
 
@@ -541,44 +543,44 @@ public final class TectonicSim {
             int bt = s.bType[i], bd = s.bDist[i];
 
             if (s.overlap[i] != 0 && s.loseCont[i] != 0 && s.crust[i] == TectonicLayout.CONTINENTAL) {
-                double conv = s.pairConverge[s.owner[i] * TectonicLayout.MAX_PLATES + s.losePlate[i]];
+                double conv = s.pairConverge[s.plate[i] * TectonicLayout.MAX_PLATES + s.losePlate[i]];
                 double active = conv > 0.55 ? 1 : conv / 0.55;
                 if (active > 0.02) {
-                    double room = Math.max(0, 1 - s.elev[i] / 7200.0);
+                    double room = FastMath.max(0, 1 - s.elev[i] / 7200.0);
                     s.elev[i] = (float) (s.elev[i]
-                            + Math.min(900, Math.max(0, s.loseElev[i]) * 0.55) * room * upliftK * active);
+                            + FastMath.min(900, FastMath.max(0, s.loseElev[i]) * 0.55) * room * upliftK * active);
                 }
             }
 
             if (bt == 0 || bd > 8) continue;
-            double rate = Math.min(3, s.bRate[i]);
+            double rate = FastMath.min(3, s.bRate[i]);
 
             if (bt == 2) {
                 if (s.bSub[i] == 1) {
                     if (bd <= 1 && s.crust[i] == TectonicLayout.OCEANIC) {
-                        double trench = -7600 - 1500 * Math.min(1, rate);
+                        double trench = -7600 - 1500 * FastMath.min(1, rate);
                         s.elev[i] = (float) (s.elev[i]
-                                + (trench - s.elev[i]) * 0.10 * Math.min(1.5, rate + 0.3));
+                                + (trench - s.elev[i]) * 0.10 * FastMath.min(1.5, rate + 0.3));
                     }
                 } else {
                     if (s.crust[i] == TectonicLayout.CONTINENTAL) {
                         double taper = 1 - bd / 9.0;
-                        double room = Math.max(0, 1 - s.elev[i] / 7200.0);
+                        double room = FastMath.max(0, 1 - s.elev[i] / 7200.0);
                         s.elev[i] = (float) (s.elev[i]
                                 + 44 * rate * upliftK * TectonicParams.DT_MYR * taper * taper * room);
                     }
                     if (bd >= 2 && bd <= 6 && volcK > 0) {
-                        double arcPeak = 1 - Math.abs(bd - 3.6) / 3.2;
+                        double arcPeak = 1 - FastMath.abs(bd - 3.6) / 3.2;
                         if (TectonicRng.cell(i, step, TectonicLayout.SALT_ARC) < 0.0022 * rate * volcK * arcPeak) {
                             addVolcano(i, s.crust[i] == TectonicLayout.OCEANIC ? 2700 : 1700, step);
                         }
                     }
                     if (bd <= 2 && s.crust[i] == TectonicLayout.OCEANIC
                             && TectonicRng.cell(i, step, TectonicLayout.SALT_ACCRETE) < 0.013 * rate) {
-                        int b = s.owner[i] * s.M + s.src[i];
+                        int b = s.plate[i] * s.M + s.src[i];
                         s.crustAll[b] = TectonicLayout.CONTINENTAL;
                         s.crust[i] = TectonicLayout.CONTINENTAL;
-                        s.elev[i] = Math.max(s.elev[i], -420);
+                        s.elev[i] = FastMath.max(s.elev[i], -420);
                     }
                 }
             } else if (bt == 1) {
@@ -599,13 +601,13 @@ public final class TectonicSim {
         }
 
         /* ---- 4.5 isostasy ---- */
-        final double detKIso = detK;
+        double detKIso = detK;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 if (s.crust[i] == TectonicLayout.OCEANIC) {
                     double target = oceanDepthForAge(s.age[i])
                             + 200 * s.detailFineM[s.src[i]] * detKIso
-                            * (0.55 + 0.45 * Math.exp(-s.age[i] / 60));
+                            * (0.55 + 0.45 * FastMath.exp(-s.age[i] / 60));
                     double above = s.elev[i] - target;
                     s.elev[i] = (float) (s.elev[i] + (target - s.elev[i]) * (above > 900 ? 0.006 : 0.055));
                 } else {
@@ -646,8 +648,8 @@ public final class TectonicSim {
         double drift = p.plateDrift / 100.0;
         double breakup = (p.breakup == 0 ? 50 : p.breakup) / 100.0;
         double areaScale = 131072.0 / s.N;
-        final double maxRate = 0.95 * Math.PI / 180;
-        final double minRate = 0.10 * Math.PI / 180;
+        final double maxRate = 0.95 * FastMath.PI / 180;
+        final double minRate = 0.10 * FastMath.PI / 180;
 
         /* ---- 1. the mantle underneath ---- */
         for (int i = 0; i < PC; i++) {
@@ -658,12 +660,12 @@ public final class TectonicSim {
             d[1] += (rng.next() * 2 - 1) * j;
             d[2] += (rng.next() * 2 - 1) * j;
             if (rng.next() < 0.007 * drift) {
-                double z = rng.next() * 2 - 1, th = rng.next() * 2 * Math.PI, r = Math.sqrt(1 - z * z);
+                double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
                 double mix = 0.45 + 0.5 * rng.next();
-                d[0] = Noise.lerp(d[0], r * Math.cos(th), mix);
-                d[1] = Noise.lerp(d[1], r * Math.sin(th), mix);
+                d[0] = Noise.lerp(d[0], r * FastMath.cos(th), mix);
+                d[1] = Noise.lerp(d[1], r * FastMath.sin(th), mix);
                 d[2] = Noise.lerp(d[2], z, mix);
-                P.restRate = (0.12 + rng.next() * 0.55) * Math.PI / 180;
+                P.restRate = (0.12 + rng.next() * 0.55) * FastMath.PI / 180;
                 P.baseRate = Noise.lerp(P.baseRate, P.restRate, mix);
             }
             double dl = hypot3(d[0], d[1], d[2]);
@@ -673,7 +675,7 @@ public final class TectonicSim {
             d[2] /= dl;
             P.baseRate = Noise.clamp(
                     Noise.lerp(P.baseRate, P.restRate, 0.03) * (1 + (rng.next() * 2 - 1) * 0.05 * drift),
-                    minRate, 0.80 * Math.PI / 180);
+                    minRate, 0.80 * FastMath.PI / 180);
         }
 
         /* ---- 2. sutures: contact welds them, time weakens them ---- */
@@ -689,7 +691,7 @@ public final class TectonicSim {
                 double w = s.weld[k1];
                 boolean wasBonded = w >= TectonicParams.WELD_BOND;
                 if (contact > TectonicParams.WELD_MIN_CONTACT && s.weldCool[k1] <= 0) {
-                    w += Math.min(0.035, (contact - TectonicParams.WELD_MIN_CONTACT) / 13000);
+                    w += FastMath.min(0.035, (contact - TectonicParams.WELD_MIN_CONTACT) / 13000);
                 }
                 w -= weldDecay;
                 w = w < 0 ? 0 : (w > 1 ? 1 : w);
@@ -762,7 +764,7 @@ public final class TectonicSim {
                 if (s.weld[k] >= TectonicParams.WELD_BOND) continue;
                 double c = s.collidePair[k] * areaScale;
                 if (c <= 0) continue;
-                double kk = Math.min(0.14, c / 1400);
+                double kk = FastMath.min(0.14, c / 1400);
                 out[a][0] += (w[b][0] - w[a][0]) * kk;
                 out[a][1] += (w[b][1] - w[a][1]) * kk;
                 out[a][2] += (w[b][2] - w[a][2]) * kk;
@@ -775,7 +777,7 @@ public final class TectonicSim {
         double totalArea = 0;
         for (int i = 0; i < PC; i++) {
             int r = root[i];
-            double m = Math.max(1, s.plateArea[i]);
+            double m = FastMath.max(1, s.plateArea[i]);
             totalArea += m;
             asmMass[r] += m;
             asmW[3 * r] += out[i][0] * m;
@@ -797,7 +799,7 @@ public final class TectonicSim {
                 if (v > bind) bind = v;
             }
             if (bind <= 0) continue;
-            double t = Math.min(0.80, 0.80 * bind);
+            double t = FastMath.min(0.80, 0.80 * bind);
             out[i][0] = Noise.lerp(out[i][0], asmW[3 * r], t);
             out[i][1] = Noise.lerp(out[i][1], asmW[3 * r + 1], t);
             out[i][2] = Noise.lerp(out[i][2], asmW[3 * r + 2], t);
@@ -895,7 +897,7 @@ public final class TectonicSim {
         double[] ca = new double[3], cb = new double[3];
         double ma = 0, mb = 0;
         for (int i = 0; i < PC; i++) {
-            double m = Math.max(1, s.plateArea[i]);
+            double m = FastMath.max(1, s.plateArea[i]);
             double[] tgt = root[i] == root[a] ? ca : (root[i] == root[b] ? cb : null);
             if (tgt == null) continue;
             tgt[0] += s.plateCentroid[3 * i] * m;
@@ -911,9 +913,9 @@ public final class TectonicSim {
         double nz = ca[0] * cb[1] - ca[1] * cb[0];
         double nl = hypot3(nx, ny, nz);
         if (nl < 1e-7) {
-            double z = rng.next() * 2 - 1, th = rng.next() * 2 * Math.PI, r = Math.sqrt(1 - z * z);
-            nx = r * Math.cos(th);
-            ny = r * Math.sin(th);
+            double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
+            nx = r * FastMath.cos(th);
+            ny = r * FastMath.sin(th);
             nz = z;
             nl = 1;
         }
@@ -937,7 +939,7 @@ public final class TectonicSim {
             d[0] /= dl;
             d[1] /= dl;
             d[2] /= dl;
-            P.restRate = P.baseRate = (0.22 + 0.34 * rng.next()) * Math.PI / 180;
+            P.restRate = P.baseRate = (0.22 + 0.34 * rng.next()) * FastMath.PI / 180;
             double[] w = P.omega;
             w[0] = Noise.lerp(w[0], d[0] * P.baseRate, mixNow);
             w[1] = Noise.lerp(w[1], d[1] * P.baseRate, mixNow);
@@ -964,17 +966,17 @@ public final class TectonicSim {
      * ===================================================================== */
 
     private void resolveOwnership() {
-        final int W = s.W, H = s.H, N = s.N, M = s.M;
-        final int[] owner = s.owner, src = s.src;
-        final float[] dir = s.dir;
-        final int[] crustAll = s.crustAll;
-        final float[] elevAll = s.elevAll;
-        final int[] ageAll = s.ageAll;
-        final int step = s.stepCount;
-        final int PC = s.plateCount;
+        int W = s.W, H = s.H, N = s.N, M = s.M;
+        int[] owner = s.plate, src = s.src;
+        float[] dir = s.dir;
+        int[] crustAll = s.crustAll;
+        float[] elevAll = s.elevAll;
+        int[] ageAll = s.ageAll;
+        int step = s.stepCount;
+        int PC = s.plateCount;
         final int MP = TectonicLayout.MAX_PLATES;
         /* Tables of the cube mapping, fetched once: this is the innermost loop. */
-        final TectonicLayout.CubeMap cube = cube();
+        TectonicLayout.CubeMap cube = cube();
         Arrays.fill(s.overlap, 0);
         Arrays.fill(s.freshCrust, 0);
         Arrays.fill(s.collide, 0f);
@@ -982,7 +984,7 @@ public final class TectonicSim {
         consumeList.clear();
 
         /* Inverse rotation of every plate, hoisted out of the per-cell loop. */
-        final double[] invQ = new double[4 * PC];
+        double[] invQ = new double[4 * PC];
         for (int pid = 0; pid < PC; pid++) {
             Plate P = s.plates.get(pid);
             invQ[4 * pid] = P.q[0];
@@ -995,37 +997,37 @@ public final class TectonicSim {
            visits the plates in id order, exactly like the plate-major loop it replaces, so
            the conflicts resolve the same way. The only shared state is the collision count,
            which is integer-valued and therefore exact whatever the split. */
-        final List<float[]> collideParts = Collections.synchronizedList(new ArrayList<>());
-        final List<float[]> pairParts = Collections.synchronizedList(new ArrayList<>());
-        final List<IntList> consumeParts = Collections.synchronizedList(new ArrayList<>());
+        List<float[]> collideParts = Collections.synchronizedList(new ArrayList<>());
+        List<float[]> pairParts = Collections.synchronizedList(new ArrayList<>());
+        List<IntList> consumeParts = Collections.synchronizedList(new ArrayList<>());
 
         Par.range(H, (y0, y1) -> {
-            final float[] lCollide = new float[MP];
-            final float[] lPair = new float[MP * MP];
-            final IntList lConsume = new IntList(64);
+            float[] lCollide = new float[MP];
+            float[] lPair = new float[MP * MP];
+            IntList lConsume = new IntList(64);
 
             for (int y = y0; y < y1; y++) {
                 for (int x = 0; x < W; x++) {
-                    final int i = y * W + x;
-                    final int i3 = 3 * i;
-                    final double vx = dir[i3], vy = dir[i3 + 1], vz = dir[i3 + 2];
+                    int i = y * W + x;
+                    int i3 = 3 * i;
+                    double vx = dir[i3], vy = dir[i3 + 1], vz = dir[i3 + 2];
                     int curP = TectonicLayout.NO_PLATE, curJ = 0;
                     boolean overlap = false;
                     int loseP = 0, loseJ = 0, loseCont = 0;
                     float loseElev = 0f;
 
                     for (int pid = 0; pid < PC; pid++) {
-                        final double qw = invQ[4 * pid], qx = invQ[4 * pid + 1],
+                        double qw = invQ[4 * pid], qx = invQ[4 * pid + 1],
                                 qy = invQ[4 * pid + 2], qz = invQ[4 * pid + 3];
-                        final double tx = 2 * (qy * vz - qz * vy);
-                        final double ty = 2 * (qz * vx - qx * vz);
-                        final double tz = 2 * (qx * vy - qy * vx);
-                        final double rx = vx + qw * tx + (qy * tz - qz * ty);
-                        final double ry = vy + qw * ty + (qz * tx - qx * tz);
-                        final double rz = vz + qw * tz + (qx * ty - qy * tx);
-                        final int j = cube.dirToMat(rx, ry, rz);
-                        final int base = pid * M;
-                        final int cr = crustAll[base + j];
+                        double tx = 2 * (qy * vz - qz * vy);
+                        double ty = 2 * (qz * vx - qx * vz);
+                        double tz = 2 * (qx * vy - qy * vx);
+                        double rx = vx + qw * tx + (qy * tz - qz * ty);
+                        double ry = vy + qw * ty + (qz * tx - qx * tz);
+                        double rz = vz + qw * tz + (qx * ty - qy * tx);
+                        int j = cube.dirToMat(rx, ry, rz);
+                        int base = pid * M;
+                        int cr = crustAll[base + j];
                         if (cr == TectonicLayout.VOID) continue;
 
                         if (curP == TectonicLayout.NO_PLATE) {
@@ -1034,8 +1036,8 @@ public final class TectonicSim {
                             continue;
                         }
 
-                        final int curBase = curP * M + curJ;
-                        final int crCur = crustAll[curBase];
+                        int curBase = curP * M + curJ;
+                        int crCur = crustAll[curBase];
                         int winP, winJ;
                         if (crCur == TectonicLayout.CONTINENTAL && cr == TectonicLayout.OCEANIC) {
                             winP = curP; winJ = curJ; loseP = pid; loseJ = j;
@@ -1058,16 +1060,16 @@ public final class TectonicSim {
                         curJ = winJ;
                         overlap = true;
                         loseElev = elevAll[loseP * M + loseJ];
-                        final boolean loserIsCont = crustAll[loseP * M + loseJ] == TectonicLayout.CONTINENTAL;
+                        boolean loserIsCont = crustAll[loseP * M + loseJ] == TectonicLayout.CONTINENTAL;
                         loseCont = loserIsCont ? 1 : 0;
 
                         if (loserIsCont) {
-                            final int k = winP * MP + loseP;
+                            int k = winP * MP + loseP;
                             lCollide[loseP] += 1;
                             lCollide[winP] += 1;
                             lPair[k] += 1;
                             lPair[loseP * MP + winP] += 1;
-                            final double conv = s.pairConverge[k];
+                            double conv = s.pairConverge[k];
                             if (s.weldCool[k] <= 0
                                     && TectonicRng.cell(i, step, TectonicLayout.SALT_SUBDUCT, winP) < 0.034 * conv) {
                                 lConsume.add(loseP * M + loseJ);
@@ -1112,14 +1114,14 @@ public final class TectonicSim {
 
     /** Wherever no plate reaches, the mantle fills the gap with brand-new ocean floor. */
     private void fillGaps() {
-        final int W = s.W, H = s.H, N = s.N, M = s.M;
-        final int[] nbBuf = this.nbBuf;
-        final int[] owner = s.owner, src = s.src;
-        final float[] dir = s.dir;
-        final double detK = 0.35 + s.params.detail / 100.0;
-        final int[] tally = new int[s.plateCount];
-        final int[] snapshot = new int[N];
-        final int step = s.stepCount;
+        int W = s.W, H = s.H, N = s.N, M = s.M;
+        int[] nbBuf = this.nbBuf;
+        int[] owner = s.plate, src = s.src;
+        float[] dir = s.dir;
+        double detK = 0.35 + s.params.detail / 100.0;
+        int[] tally = new int[s.plateCount];
+        int[] snapshot = new int[N];
+        int step = s.stepCount;
 
         /* Only the cells no plate reaches need looking at, and the set shrinks fast: keeping
            it as a frontier turns six full-grid scans into one, plus a handful of cells. The
@@ -1135,8 +1137,8 @@ public final class TectonicSim {
             System.arraycopy(owner, 0, snapshot, 0, N);
             int next = 0;
             for (int f = 0; f < nf; f++) {
-                final int i = frontier[f];
-                final int x = i % W, y = i / W;
+                int i = frontier[f];
+                int x = i % W, y = i / W;
                 Arrays.fill(tally, 0);
                 int best = -1, bestN = 0;
                 for (int d = 0; d < 8; d++) {
@@ -1203,7 +1205,7 @@ public final class TectonicSim {
 
         // anything still orphaned (rare, tiny) joins plate 0
         for (int f = 0; f < nf; f++) {
-            final int i = frontier[f];
+            int i = frontier[f];
             int j = dirToMat(s.dir[3 * i], s.dir[3 * i + 1], s.dir[3 * i + 2]);
             owner[i] = 0;
             src[i] = j;
@@ -1220,7 +1222,7 @@ public final class TectonicSim {
     private void buildWorldFields() {
         int W = s.W, H = s.H, N = s.N, M = s.M;
         for (int i = 0; i < N; i++) {
-            int b = s.owner[i] * M + s.src[i];
+            int b = s.plate[i] * M + s.src[i];
             s.elev[i] = s.elevAll[b];
             s.crust[i] = s.crustAll[b];
             s.age[i] = s.ageAll[b];
@@ -1233,7 +1235,7 @@ public final class TectonicSim {
             double cw = s.cosLat[y];
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
-                int o = s.owner[i];
+                int o = s.plate[i];
                 if (o >= TectonicLayout.MAX_PLATES) continue;
                 s.plateArea[o] += (float) cw;
                 if (s.crust[i] == TectonicLayout.CONTINENTAL) s.plateCont[o] += (float) cw;
@@ -1296,7 +1298,7 @@ public final class TectonicSim {
                 double vz = rx * my - ry * mx;
 
                 double closing = (vx * sx + vy * sy + vz * sz) / TectonicParams.REF_RATE;
-                double c = closing > 0 ? Math.min(1, closing) : 0;
+                double c = closing > 0 ? FastMath.min(1, closing) : 0;
                 s.pairConverge[TectonicLayout.pairSlot(a, b)] = (float) c;
                 s.pairConverge[TectonicLayout.pairSlot(b, a)] = (float) c;
             }
@@ -1308,30 +1310,30 @@ public final class TectonicSim {
         if (s.light) return;    // refined planet: the world grid is the only store
         int N = s.N, M = s.M;
         for (int i = 0; i < N; i++) {
-            s.elevAll[s.owner[i] * M + s.src[i]] = (float) Noise.clamp(
+            s.elevAll[s.plate[i] * M + s.src[i]] = (float) Noise.clamp(
                     s.elev[i], TectonicParams.MIN_ELEV, TectonicParams.MAX_ELEV);
         }
     }
 
     /** Label plate boundaries and how far each cell is from one. */
     private void classifyBoundaries() {
-        final int W = s.W, H = s.H, N = s.N;
+        int W = s.W, H = s.H, N = s.N;
         Arrays.fill(s.bType, 0);
         Arrays.fill(s.bDist, 255);
         Arrays.fill(s.bRate, 0f);
         Arrays.fill(s.bSub, 0);
-        final double cellsPerRad = s.W / (2 * Math.PI);
-        final double rateK = TectonicParams.DT_MYR * cellsPerRad * (s.params.plateSpeed / 50.0);
+        double cellsPerRad = s.W / (2 * FastMath.PI);
+        double rateK = TectonicParams.DT_MYR * cellsPerRad * (s.params.plateSpeed / 50.0);
 
         /* Which band a cell belongs to depends only on the cell and its four neighbours, so
            the labelling is a plain per-cell kernel. The flood measuring the distance to the
            boundary comes after, on this thread. */
         Par.range(H, (y0, y1) -> {
-            final double[] v0 = new double[3], v1 = new double[3];
+            double[] v0 = new double[3], v1 = new double[3];
             for (int y = y0; y < y1; y++) {
                 for (int x = 0; x < W; x++) {
                     int i = y * W + x;
-                    int me = s.owner[i];
+                    int me = s.plate[i];
                     int type = 0, sub = 0;
                     double rate = 0, bestClose = 0;
                     boolean found = false;
@@ -1340,7 +1342,7 @@ public final class TectonicSim {
                         int ny2 = d == 2 ? y + 1 : d == 3 ? y - 1 : y;
                         if (ny2 < 0 || ny2 >= H) continue;
                         int j = ny2 * W + nx2;
-                        int other = s.owner[j];
+                        int other = s.plate[j];
                         if (other == me) continue;
                         found = true;
 
@@ -1356,7 +1358,7 @@ public final class TectonicSim {
                         double closing = (rvx * sx + rvy * sy + rvz * sz) / sl;
 
                         double r = relMag * rateK;
-                        if (Math.abs(closing) > Math.abs(bestClose) || type == 0) {
+                        if (Math.abs(closing) > FastMath.abs(bestClose) || type == 0) {
                             bestClose = closing;
                             if (relMag < 1e-9) type = 3;
                             else if (closing > 0.42 * relMag) type = 1;
@@ -1383,7 +1385,7 @@ public final class TectonicSim {
         });
 
         /* The flood starts from every labelled cell, in ascending index order as before. */
-        final int[] queue = new int[N];
+        int[] queue = new int[N];
         int qn = 0;
         for (int i = 0; i < N; i++) {
             if (s.bDist[i] == 0) queue[qn++] = i;
@@ -1401,7 +1403,7 @@ public final class TectonicSim {
                 if (ny2 < 0 || ny2 >= H) continue;
                 int j = ny2 * W + nx2;
                 if (s.bDist[j] != 255) continue;
-                if (s.owner[j] != s.owner[i]) continue;
+                if (s.plate[j] != s.plate[i]) continue;
                 s.bDist[j] = d + 1;
                 s.bType[j] = s.bType[i];
                 s.bRate[j] = s.bRate[i];
@@ -1426,14 +1428,14 @@ public final class TectonicSim {
             int yy = y + dy;
             if (yy < 0 || yy >= H) continue;
             for (int dx = -r; dx <= r; dx++) {
-                double dist = Math.sqrt(dx * dx + dy * dy);
+                double dist = FastMath.sqrt(dx * dx + dy * dy);
                 if (dist > r + 0.2) continue;
                 int j = yy * W + wrapX(x + dx);
                 double t = dist * inv;
-                double h = amp * Math.exp(-t * t);
+                double h = amp * FastMath.exp(-t * t);
                 s.elev[j] = (float) Noise.clamp(s.elev[j] + h * 0.5,
                         TectonicParams.MIN_ELEV, TectonicParams.MAX_ELEV);
-                int b = s.owner[j] * s.M + s.src[j];
+                int b = s.plate[j] * s.M + s.src[j];
                 if (s.crustAll[b] == TectonicLayout.OCEANIC && s.elev[j] > 400) {
                     s.crustAll[b] = TectonicLayout.CONTINENTAL;
                     s.crust[j] = TectonicLayout.CONTINENTAL;
@@ -1479,10 +1481,10 @@ public final class TectonicSim {
     /** Hillslope creep: diffusion of the land surface. */
     private void hillslopeDiffusion(double D) {
         if (D <= 0) return;
-        final int W = s.W, H = s.H, N = s.N;
-        final float sea = s.params.seaLevel;
-        final float[] elev = s.elev;
-        final float[] out = s.tmpC;
+        int W = s.W, H = s.H, N = s.N;
+        float sea = s.params.seaLevel;
+        float[] elev = s.elev;
+        float[] out = s.tmpC;
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
                 for (int x = 0; x < W; x++) {
@@ -1499,8 +1501,8 @@ public final class TectonicSim {
                         double v = elev[ny2 * W + nx2];
                         sum += v < sea ? sea - 40 : v;
                     }
-                    double alt = 1 - 0.45 * Math.min(1, Math.max(0, (e - sea - 1200) / 2600));
-                    out[i] = (float) (e + (sum * 0.25 - e) * Math.min(0.85, D * alt));
+                    double alt = 1 - 0.45 * FastMath.min(1, FastMath.max(0, (e - sea - 1200) / 2600));
+                    out[i] = (float) (e + (sum * 0.25 - e) * FastMath.min(0.85, D * alt));
                 }
             }
         });
@@ -1603,8 +1605,8 @@ public final class TectonicSim {
             }
             double drop = elev[i] - elev[j];
             if (drop <= 0) continue;
-            double e = k * Math.sqrt(q[i]) * (drop / 900.0) * TectonicParams.DT_MYR;
-            double room = Math.max(0, elev[i] - Math.max(sea - 60, elev[j])) * 0.5;
+            double e = k * FastMath.sqrt(q[i]) * (drop / 900.0) * TectonicParams.DT_MYR;
+            double room = FastMath.max(0, elev[i] - FastMath.max(sea - 60, elev[j])) * 0.5;
             if (e > room) e = room;
             elev[i] = (float) (elev[i] - e);
             double load = sed[i] + e;

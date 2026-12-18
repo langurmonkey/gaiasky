@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 /**
  * 3D value noise, fbm and ridged noise. Sampling on the sphere makes the result
  * seamless in longitude and free of pole seams.
@@ -36,7 +38,7 @@ public final class Noise {
     }
 
     public static double valueNoise3(double x, double y, double z, int seed) {
-        int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+        int ix = (int) FastMath.floor(x), iy = (int) FastMath.floor(y), iz = (int) FastMath.floor(z);
         double fx = smoothstep(x - ix), fy = smoothstep(y - iy), fz = smoothstep(z - iz);
         double c000 = noiseHash3(ix, iy, iz, seed), c100 = noiseHash3(ix + 1, iy, iz, seed);
         double c010 = noiseHash3(ix, iy + 1, iz, seed), c110 = noiseHash3(ix + 1, iy + 1, iz, seed);
@@ -64,7 +66,7 @@ public final class Noise {
                                  double lacunarity, double gain) {
         double amp = 1, freq = 1, sum = 0, norm = 0;
         for (int o = 0; o < octaves; o++) {
-            double n = 1 - Math.abs(valueNoise3(x * freq, y * freq, z * freq, seed + o * 733));
+            double n = 1 - FastMath.abs(valueNoise3(x * freq, y * freq, z * freq, seed + o * 733));
             sum += amp * n * n;
             norm += amp;
             amp *= gain;

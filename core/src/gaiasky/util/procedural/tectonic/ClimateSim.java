@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 import java.util.Arrays;
 
 /**
@@ -71,11 +73,11 @@ public final class ClimateSim {
 
     /** True latitude nudged by the large-scale climate noise, so belts are not stripes. */
     double effectiveLatDeg(int i, int y) {
-        return s.latRad[y] * 180.0 / Math.PI + 11.0 * s.climNoise[i];
+        return s.latRad[y] * 180.0 / FastMath.PI + 11.0 * s.climNoise[i];
     }
 
     static double tempForLatDeg(double latDeg) {
-        double a = Math.abs(latDeg);
+        double a = FastMath.abs(latDeg);
         if (a > 90) a = 90;
         for (int k = 0; k < TEMP_PROFILE.length - 1; k++) {
             if (a >= TEMP_PROFILE[k][0] && a <= TEMP_PROFILE[k + 1][0]) {
@@ -96,7 +98,7 @@ public final class ClimateSim {
      * the reference returns zero; that is reproduced here on purpose.
      */
     static void zonalWindProfile(double latDeg, double[] out) {
-        double a = Math.abs(latDeg);
+        double a = FastMath.abs(latDeg);
         double u = 0, v = 0;
         for (int k = 0; k < WIND_PROFILE.length - 1; k++) {
             if (a >= WIND_PROFILE[k][0] && a <= WIND_PROFILE[k + 1][0]) {
@@ -115,10 +117,10 @@ public final class ClimateSim {
     double sampleBilinear(float[] arr, double fx, double fy) {
         if (fy < 0) fy = 0;
         else if (fy > H - 1.001) fy = H - 1.001;
-        int x0 = (int) Math.floor(fx), y0 = (int) Math.floor(fy);
+        int x0 = (int) FastMath.floor(fx), y0 = (int) FastMath.floor(fy);
         double tx = fx - x0, ty = fy - y0;
         int x0w = wrapX(x0), x1w = wrapX(x0 + 1);
-        int y1 = Math.min(H - 1, y0 + 1);
+        int y1 = FastMath.min(H - 1, y0 + 1);
         double a = arr[y0 * W + x0w], b = arr[y0 * W + x1w];
         double c = arr[y1 * W + x0w], d = arr[y1 * W + x1w];
         return Noise.lerp(Noise.lerp(a, b, tx), Noise.lerp(c, d, tx), ty);
@@ -199,11 +201,11 @@ public final class ClimateSim {
         final float[] eU = s.tmpA, eV = s.tmpB;
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
-                double cl = Math.max(0.2, s.cosLat[y]);
+                double cl = FastMath.max(0.2, s.cosLat[y]);
                 for (int x = 0; x < W; x++) {
                     int i = y * W + x;
                     int iE = y * W + wrapX(x + 1), iW = y * W + wrapX(x - 1);
-                    int iN = Math.max(0, y - 1) * W + x, iS = Math.min(H - 1, y + 1) * W + x;
+                    int iN = FastMath.max(0, y - 1) * W + x, iS = FastMath.min(H - 1, y + 1) * W + x;
                     eU[i] = (float) (-(psiN[iN] - psiN[iS]) * 0.5);
                     eV[i] = (float) ((psiN[iE] - psiN[iW]) / (2 * cl));
                 }
@@ -213,17 +215,17 @@ public final class ClimateSim {
            the result does not depend on the chunking. */
         double rms = 0;
         for (int y = 0; y < H; y++) {
-            double cl = Math.max(0.2, s.cosLat[y]);
+            double cl = FastMath.max(0.2, s.cosLat[y]);
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
                 int iE = y * W + wrapX(x + 1), iW = y * W + wrapX(x - 1);
-                int iN = Math.max(0, y - 1) * W + x, iS = Math.min(H - 1, y + 1) * W + x;
+                int iN = FastMath.max(0, y - 1) * W + x, iS = FastMath.min(H - 1, y + 1) * W + x;
                 double u = -(psiN[iN] - psiN[iS]) * 0.5;
                 double v = (psiN[iE] - psiN[iW]) / (2 * cl);
                 rms += u * u + v * v;
             }
         }
-        rms = Math.sqrt(rms / N);
+        rms = FastMath.sqrt(rms / N);
         if (rms == 0) rms = 1;
         final double eddyStrength = 4.6 * k / rms;
         Par.range(H, (y0, y1) -> {
@@ -244,32 +246,32 @@ public final class ClimateSim {
             for (int y = y0; y < y1; y++) {
                 for (int x = 0; x < W; x++) {
                     int i = y * W + x;
-                    double h = Math.max(0, s.elev[i] - sea);
+                    double h = FastMath.max(0, s.elev[i] - sea);
                     double u = s.windU[i], v = s.windV[i];
                     if (h > 250) {
-                        double e = Math.max(0, s.elev[y * W + wrapX(x + 1)] - sea);
-                        double w = Math.max(0, s.elev[y * W + wrapX(x - 1)] - sea);
-                        double so = Math.max(0, s.elev[Math.min(H - 1, y + 1) * W + x] - sea);
-                        double no = Math.max(0, s.elev[Math.max(0, y - 1) * W + x] - sea);
+                        double e = FastMath.max(0, s.elev[y * W + wrapX(x + 1)] - sea);
+                        double w = FastMath.max(0, s.elev[y * W + wrapX(x - 1)] - sea);
+                        double so = FastMath.max(0, s.elev[Math.min(H - 1, y + 1) * W + x] - sea);
+                        double no = FastMath.max(0, s.elev[Math.max(0, y - 1) * W + x] - sea);
                         double gx = (e - w) * 0.5, gy = (no - so) * 0.5;
-                        double gm = Math.hypot(gx, gy);
+                        double gm = FastMath.hypot(gx, gy);
                         if (gm > 1) {
                             gx /= gm;
                             gy /= gm;
                             double up = u * gx + v * gy;
                             if (up > 0) {
-                                double block = Math.min(1, (h - 250) / 1700.0) * Math.min(1, gm / 130.0);
+                                double block = FastMath.min(1, (h - 250) / 1700.0) * FastMath.min(1, gm / 130.0);
                                 double tx = -gy, ty = gx;
                                 if (u * tx + v * ty < 0) {
                                     tx = -tx;
                                     ty = -ty;
                                 }
-                                double mag = Math.hypot(u, v);
+                                double mag = FastMath.hypot(u, v);
                                 u = Noise.lerp(u, tx * mag, 0.6 * block) - gx * up * 0.45 * block;
                                 v = Noise.lerp(v, ty * mag, 0.6 * block) - gy * up * 0.45 * block;
                             }
                         }
-                        double slow = 1 - 0.42 * Math.min(1, (h - 250) / 2500.0);
+                        double slow = 1 - 0.42 * FastMath.min(1, (h - 250) / 2500.0);
                         u *= slow;
                         v *= slow;
                     }
@@ -298,7 +300,7 @@ public final class ClimateSim {
         final float[] tauX = s.tmpA, tauY = s.tmpB;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
-                double sp = Math.hypot(s.windU[i], s.windV[i]);
+                double sp = FastMath.hypot(s.windU[i], s.windV[i]);
                 tauX[i] = (float) (s.windU[i] * sp);
                 tauY[i] = (float) (s.windV[i] * sp);
             }
@@ -307,11 +309,11 @@ public final class ClimateSim {
         /* curl of the stress: what spins the gyres up */
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
-                double cl = Math.max(0.15, s.cosLat[y]);
+                double cl = FastMath.max(0.15, s.cosLat[y]);
                 for (int x = 0; x < W; x++) {
                     int i = y * W + x;
                     int iE = y * W + wrapX(x + 1), iW = y * W + wrapX(x - 1);
-                    int iN = Math.max(0, y - 1) * W + x, iS = Math.min(H - 1, y + 1) * W + x;
+                    int iN = FastMath.max(0, y - 1) * W + x, iS = FastMath.min(H - 1, y + 1) * W + x;
                     curl[i] = (float) ((tauY[iE] - tauY[iW]) / (2 * cl) - (tauX[iN] - tauX[iS]) / 2);
                 }
             }
@@ -328,7 +330,7 @@ public final class ClimateSim {
         final double[] betaRow = new double[H];
         final double[] denomRow = new double[H];
         for (int y = 1; y < H - 1; y++) {
-            final double cl = Math.max(0.15, s.cosLat[y]);
+            final double cl = FastMath.max(0.15, s.cosLat[y]);
             clRow[y] = cl;
             aRow[y] = 1 / (cl * cl);
             betaRow[y] = BETA0 * cl;
@@ -365,7 +367,7 @@ public final class ClimateSim {
         /* velocities from the streamfunction: u = -dpsi/dy, v = dpsi/dx */
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
-                double cl = Math.max(0.15, s.cosLat[y]);
+                double cl = FastMath.max(0.15, s.cosLat[y]);
                 for (int x = 0; x < W; x++) {
                     int i = y * W + x;
                     if (ocean[i] == 0) {
@@ -374,7 +376,7 @@ public final class ClimateSim {
                         continue;
                     }
                     int iE = y * W + wrapX(x + 1), iW = y * W + wrapX(x - 1);
-                    int iN = Math.max(0, y - 1) * W + x, iS = Math.min(H - 1, y + 1) * W + x;
+                    int iN = FastMath.max(0, y - 1) * W + x, iS = FastMath.min(H - 1, y + 1) * W + x;
                     double pE = ocean[iE] != 0 ? psi[iE] : 0, pW = ocean[iW] != 0 ? psi[iW] : 0;
                     double pN = ocean[iN] != 0 ? psi[iN] : 0, pS = ocean[iS] != 0 ? psi[iS] : 0;
                     double u = (pS - pN) * 0.5;
@@ -390,16 +392,16 @@ public final class ClimateSim {
         int ns = 0;
         for (int i = 0; i < N; i += 7) {
             if (ocean[i] == 0) continue;
-            speeds[ns++] = Math.hypot(s.curU[i], s.curV[i]);
+            speeds[ns++] = FastMath.hypot(s.curU[i], s.curV[i]);
         }
         speeds = Arrays.copyOf(speeds, ns);
         Arrays.sort(speeds);
-        double p90 = ns > 0 ? speeds[(int) Math.floor(ns * 0.90)] : 1;
-        final double scale = (0.34 * (s.params.currentStrength / 100.0)) / Math.max(1e-9, p90);
+        double p90 = ns > 0 ? speeds[(int) FastMath.floor(ns * 0.90)] : 1;
+        final double scale = (0.34 * (s.params.currentStrength / 100.0)) / FastMath.max(1e-9, p90);
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 double u = s.curU[i] * scale, v = s.curV[i] * scale;
-                double sp = Math.hypot(u, v);
+                double sp = FastMath.hypot(u, v);
                 if (sp > 2.4) {
                     u *= 2.4 / sp;
                     v *= 2.4 / sp;
@@ -421,7 +423,7 @@ public final class ClimateSim {
         for (int it = 0; it < iters; it++) {
             Par.range(H, (y0, y1) -> {
                 for (int y = y0; y < y1; y++) {
-                    double cl = Math.max(0.15, s.cosLat[y]);
+                    double cl = FastMath.max(0.15, s.cosLat[y]);
                     for (int x = 0; x < W; x++) {
                         int i = y * W + x;
                         if (s.elev[i] >= sea) {
@@ -453,7 +455,7 @@ public final class ClimateSim {
         for (int it = 0; it < iters; it++) {
             Par.range(H, (y0, y1) -> {
                 for (int y = y0; y < y1; y++) {
-                    double cl = Math.max(0.15, s.cosLat[y]);
+                    double cl = FastMath.max(0.15, s.cosLat[y]);
                     for (int x = 0; x < W; x++) {
                         int i = y * W + x;
                         double sx = x - s.windU[i] * ADV / cl;
@@ -502,12 +504,12 @@ public final class ClimateSim {
             final int itNow = it;
             Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
-                double cl = Math.max(0.15, s.cosLat[y]);
+                double cl = FastMath.max(0.15, s.cosLat[y]);
                 for (int x = 0; x < W; x++) {
                     int i = y * W + x;
 
                     /* rain-belt strength at the warped latitude */
-                    double aLat = Math.abs(effectiveLatDeg(i, y));
+                    double aLat = FastMath.abs(effectiveLatDeg(i, y));
                     double belt;
                     if (aLat < 9) belt = 1.85;
                     else if (aLat < 31) belt = Noise.lerp(1.7, 0.34, Noise.smoothstep((aLat - 9) / 22));
@@ -524,18 +526,18 @@ public final class ClimateSim {
                         qi += (2.6 * warm * moistK) * (1 - qi / (15 * moistK + 0.01));
                         qi -= qi * 0.05 * belt;
                     } else {
-                        double e = Math.max(0, s.elev[y * W + wrapX(x + 1)] - sea);
-                        double w = Math.max(0, s.elev[y * W + wrapX(x - 1)] - sea);
-                        double so = Math.max(0, s.elev[Math.min(H - 1, y + 1) * W + x] - sea);
-                        double no = Math.max(0, s.elev[Math.max(0, y - 1) * W + x] - sea);
+                        double e = FastMath.max(0, s.elev[y * W + wrapX(x + 1)] - sea);
+                        double w = FastMath.max(0, s.elev[y * W + wrapX(x - 1)] - sea);
+                        double so = FastMath.max(0, s.elev[Math.min(H - 1, y + 1) * W + x] - sea);
+                        double no = FastMath.max(0, s.elev[Math.max(0, y - 1) * W + x] - sea);
                         double gx = (e - w) * 0.5, gy = (no - so) * 0.5;
-                        double upSlope = Math.max(0, (s.windU[i] * gx + s.windV[i] * gy) / 300.0);
-                        double oro = Math.min(0.40, upSlope * 0.040);
+                        double upSlope = FastMath.max(0, (s.windU[i] * gx + s.windV[i] * gy) / 300.0);
+                        double oro = FastMath.min(0.40, upSlope * 0.040);
                         double cap = (15 * moistK + 0.01) * Noise.clamp((T + 24) / 46.0, 0.03, 1);
                         /* rain rises sub-linearly with what the air carries, so nothing runs away */
-                        double rain = Math.pow(qi, 0.58) * (0.055 * belt + oro);
+                        double rain = FastMath.pow(qi, 0.58) * (0.055 * belt + oro);
                         if (qi > cap) rain += (qi - cap) * 0.10;
-                        rain = Math.min(rain, qi);
+                        rain = FastMath.min(rain, qi);
                         qi -= rain;
                         accum[i] += (float) rain;
 
@@ -557,7 +559,7 @@ public final class ClimateSim {
         final double scale = 3400.0 / iters;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
-                s.precip[i] = (float) (s.elev[i] < sea ? 700 * moistK : Math.min(5000, accum[i] * scale));
+                s.precip[i] = (float) (s.elev[i] < sea ? 700 * moistK : FastMath.min(5000, accum[i] * scale));
             }
         });
         boxBlurWrap(s.precip, s.tmpB, 0.65);

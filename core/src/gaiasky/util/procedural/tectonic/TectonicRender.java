@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 /**
  * Paints the finished planet into equirectangular color buffers. Layers: the satellite view,
  * the hypsometric elevation view, local relief, the
@@ -114,8 +116,8 @@ public final class TectonicRender {
 
     /** Hillshade from the elevation gradient, light from the north-west. */
     static double shadeAt(PlanetState pl, int x, int y, double vScale) {
-        final int W = pl.W, H = pl.H;
-        final double gridK = W / 512.0;
+        int W = pl.W, H = pl.H;
+        double gridK = W / 512.0;
         double e = pl.elev[y * W + (x + 1 < W ? x + 1 : 0)];
         double w = pl.elev[y * W + (x > 0 ? x - 1 : W - 1)];
         double so = pl.elev[(y + 1 < H ? y + 1 : H - 1) * W + x];
@@ -130,7 +132,7 @@ public final class TectonicRender {
         for (int k = 0; k < stops.length - 1; k++) {
             if (t <= stops[k + 1][0]) {
                 double[] a = stops[k], b = stops[k + 1];
-                double u = (t - a[0]) / Math.max(1e-9, b[0] - a[0]);
+                double u = (t - a[0]) / FastMath.max(1e-9, b[0] - a[0]);
                 out[0] = a[1] + (b[1] - a[1]) * u;
                 out[1] = a[2] + (b[2] - a[2]) * u;
                 out[2] = a[3] + (b[3] - a[3]) * u;
@@ -145,9 +147,9 @@ public final class TectonicRender {
 
     /** Wide separable box blur, wrapping in longitude and clamping in latitude. */
     static void blurWide(PlanetState pl, float[] src, float[] dst, int radius) {
-        final int W = pl.W, H = pl.H;
-        final float[] tmp = new float[W * H];
-        final double inv = 1.0 / (2 * radius + 1);
+        int W = pl.W, H = pl.H;
+        float[] tmp = new float[W * H];
+        double inv = 1.0 / (2 * radius + 1);
         for (int y = 0; y < H; y++) {
             int row = y * W;
             double sum = 0;
@@ -217,12 +219,12 @@ public final class TectonicRender {
 
     /** The satellite view, as an RGB buffer of W * H pixels (0xRRGGBB). */
     public static int[] satellite(PlanetState pl, Palette pal) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
 
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -231,7 +233,7 @@ public final class TectonicRender {
                 if (elev < sea) {
                     /* nearly the whole range is spent on the top 1400 m of water */
                     double depth = sea - elev;
-                    double t = 1 - Math.min(1, Math.pow(depth / 1400.0, 0.85));
+                    double t = 1 - FastMath.min(1, FastMath.pow(depth / 1400.0, 0.85));
                     rampColor(pal.ocean, t, c);
                     double sh = 0.94 + 0.06 * shadeAt(pl, x, y, 0.5);
                     rgb = pack(c[0] * sh, c[1] * sh, c[2] * sh);
@@ -243,7 +245,7 @@ public final class TectonicRender {
                     int br = (bc >> 16) & 0xFF, bg = (bc >> 8) & 0xFF, bb = bc & 0xFF;
                     double sh = shadeAt(pl, x, y, 1.0);
                     /* steep ground shows bare rock through the vegetation */
-                    double steep = Math.min(1, Math.max(0, (Math.abs(sh - 1) - 0.12) * 2.8));
+                    double steep = FastMath.min(1, FastMath.max(0, (Math.abs(sh - 1) - 0.12) * 2.8));
                     double m = steep * pal.rockMix;
                     rgb = pack(
                             Noise.lerp(br, pal.rock[0], m) * sh,
@@ -265,23 +267,23 @@ public final class TectonicRender {
      * since they are colour rather than lighting.
      */
     public static int[] diffuse(PlanetState pl, Palette pal) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
 
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
                 for (int x = 0; x < W; x++) {
-                    final int i = y * W + x;
-                    final int rgb;
+                    int i = y * W + x;
+                    int rgb;
                     if (pl.elev[i] < sea) {
                         double depth = sea - pl.elev[i];
-                        double t = 1 - Math.min(1, Math.pow(depth / 1400.0, 0.85));
+                        double t = 1 - FastMath.min(1, FastMath.pow(depth / 1400.0, 0.85));
                         rampColor(pal.ocean, t, c);
                         rgb = pack(c[0], c[1], c[2]);
                     } else {
-                        final int bc = pal.biome[pl.biome[i]];
+                        int bc = pal.biome[pl.biome[i]];
                         rgb = pack((bc >> 16) & 0xFF, (bc >> 8) & 0xFF, bc & 0xFF);
                     }
                     out[i] = rgb;
@@ -301,11 +303,11 @@ public final class TectonicRender {
      * The mask is binary on purpose: any grey in it would show up as water of varying shininess.
      */
     public static int[] water(PlanetState pl) {
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[pl.N];
+        double sea = pl.params.seaLevel;
+        int[] out = new int[pl.N];
         Par.range(pl.N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
-                final boolean wet = pl.elev[i] < sea || pl.lake[i] == 1 || pl.river[i] != 0;
+                boolean wet = pl.elev[i] < sea || pl.lake[i] == 1 || pl.river[i] != 0;
                 out[i] = wet ? 0xFFFFFF : 0x000000;
             }
         });
@@ -314,11 +316,11 @@ public final class TectonicRender {
 
     /** Hypsometric elevation view: bathymetry ramp at sea, tinted land ramp above. */
     public static int[] elevation(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -326,10 +328,10 @@ public final class TectonicRender {
                 double sh;
                 if (elev < sea) {
                     double depth = sea - elev;
-                    rampColor(RAMP_OCEAN, 1 - Math.min(1, Math.pow(depth / 6200.0, 0.72)), c);
+                    rampColor(RAMP_OCEAN, 1 - FastMath.min(1, FastMath.pow(depth / 6200.0, 0.72)), c);
                     sh = shadeAt(pl, x, y, 1.1);
                 } else {
-                    rampColor(RAMP_LAND_HYPSO, Math.pow(Math.min(1, (elev - sea) / 5200.0), 0.62), c);
+                    rampColor(RAMP_LAND_HYPSO, FastMath.pow(Math.min(1, (elev - sea) / 5200.0), 0.62), c);
                     sh = shadeAt(pl, x, y, 1.0);
                 }
                 out[i] = pack(c[0] * sh, c[1] * sh, c[2] * sh);
@@ -345,14 +347,14 @@ public final class TectonicRender {
      * swell and keeps what erosion cut, so valleys read dark and ridges bright.
      */
     public static int[] relief(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final float[] flat = new float[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        float[] flat = new float[N];
         for (int i = 0; i < N; i++) flat[i] = (float) (pl.elev[i] < sea ? sea : pl.elev[i]);
-        final float[] blur = new float[N];
-        blurWide(pl, flat, blur, Math.max(3, Math.round(W / 110f)));
+        float[] blur = new float[N];
+        blurWide(pl, flat, blur, FastMath.max(3, FastMath.round(W / 110f)));
 
-        final int[] out = new int[N];
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
@@ -379,9 +381,9 @@ public final class TectonicRender {
      * the grey range is not wasted on headroom. The range is what the greys map back to.
      */
     public static int[] heightmap(PlanetState pl) {
-        final double[] range = elevationRange(pl);
-        final double inv = 1 / Math.max(1, range[1] - range[0]);
-        final int[] out = new int[pl.N];
+        double[] range = elevationRange(pl);
+        double inv = 1 / FastMath.max(1, range[1] - range[0]);
+        int[] out = new int[pl.N];
         Par.range(pl.N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 double t = (pl.elev[i] - range[0]) * inv;
@@ -394,15 +396,15 @@ public final class TectonicRender {
 
     /** Plate map: one colour per plate, boundaries in bright orange, red and yellow. */
     public static int[] plates(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
                 boolean ocean = pl.elev[i] < sea;
-                int pc = PLATE_COLORS[pl.owner[i] % PLATE_COLORS.length];
+                int pc = PLATE_COLORS[pl.plate[i] % PLATE_COLORS.length];
                 double dim = ocean ? 0.62 : 1.0;
                 double sh = 0.82 + 0.18 * shadeAt(pl, x, y, 1.2);
                 double k = dim * sh;
@@ -425,10 +427,10 @@ public final class TectonicRender {
 
     /** Crust age: continental crust in neutral brown, ocean floor on a 0..200 Myr ramp. */
     public static int[] age(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -436,7 +438,7 @@ public final class TectonicRender {
                 if (pl.crust[i] == TectonicLayout.CONTINENTAL) {
                     r = 118; g = 104; b = 92;
                 } else {
-                    rampColor(RAMP_AGE, Math.min(1, pl.age[i] / 200.0), c);
+                    rampColor(RAMP_AGE, FastMath.min(1, pl.age[i] / 200.0), c);
                     r = c[0]; g = c[1]; b = c[2];
                 }
                 double sh = 0.85 + 0.15 * shadeAt(pl, x, y, 1.6);
@@ -448,11 +450,11 @@ public final class TectonicRender {
     }
 
     public static int[] temperature(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -466,11 +468,11 @@ public final class TectonicRender {
     }
 
     public static int[] precipitation(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -478,7 +480,7 @@ public final class TectonicRender {
                     out[i] = pack(26, 34, 52);
                     continue;
                 }
-                rampColor(RAMP_PRECIP, Math.min(1, pl.precip[i] / 2600.0), c);
+                rampColor(RAMP_PRECIP, FastMath.min(1, pl.precip[i] / 2600.0), c);
                 double sh = 0.9 + 0.1 * shadeAt(pl, x, y, 0.8);
                 out[i] = pack(c[0] * sh, c[1] * sh, c[2] * sh);
             }
@@ -488,16 +490,16 @@ public final class TectonicRender {
     }
 
     public static int[] wind(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
-                double sp = Math.hypot(pl.windU[i], pl.windV[i]);
-                rampColor(RAMP_SPEED, Math.min(1, sp / 11.0), c);
+                double sp = FastMath.hypot(pl.windU[i], pl.windV[i]);
+                rampColor(RAMP_SPEED, FastMath.min(1, sp / 11.0), c);
                 double r = c[0], g = c[1], b = c[2];
                 if (pl.elev[i] >= sea) {
                     double sh = shadeAt(pl, x, y, 1.0);
@@ -514,11 +516,11 @@ public final class TectonicRender {
 
     /** Surface temperature tinted brighter where the current is fast. */
     public static int[] currents(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -528,9 +530,9 @@ public final class TectonicRender {
                 }
                 rampColor(RAMP_TEMP, (pl.sst[i] + 28) / 58.0, c);
                 double ref = pl.curRef != 0 ? pl.curRef : 0.34;
-                double sp = Math.min(1, Math.sqrt(Math.hypot(pl.curU[i], pl.curV[i]) / (ref * 2)));
+                double sp = FastMath.min(1, FastMath.sqrt(Math.hypot(pl.curU[i], pl.curV[i]) / (ref * 2)));
                 double k = 0.42 + 0.85 * sp;
-                out[i] = pack(Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k));
+                out[i] = pack(Math.min(255, c[0] * k), FastMath.min(255, c[1] * k), FastMath.min(255, c[2] * k));
             }
                     }
         });
@@ -539,11 +541,11 @@ public final class TectonicRender {
 
     /** Drainage: discharge on a log ramp, with lakes in blue and dry basins in sand. */
     public static int[] hydrology(PlanetState pl) {
-        final int W = pl.W, H = pl.H, N = pl.N;
-        final double sea = pl.params.seaLevel;
-        final int[] out = new int[N];
+        int W = pl.W, H = pl.H, N = pl.N;
+        double sea = pl.params.seaLevel;
+        int[] out = new int[N];
         Par.range(H, (y0, y1) -> {
-            final double[] c = new double[3];
+            double[] c = new double[3];
             for (int y = y0; y < y1; y++) {
             for (int x = 0; x < W; x++) {
                 int i = y * W + x;
@@ -551,7 +553,7 @@ public final class TectonicRender {
                     out[i] = pack(14, 22, 36);
                     continue;
                 }
-                rampColor(RAMP_DISCH, Math.log10(1 + pl.discharge[i]) / 2.9, c);
+                rampColor(RAMP_DISCH, FastMath.log10(1 + pl.discharge[i]) / 2.9, c);
                 double r = c[0], g = c[1], b = c[2];
                 if (pl.lake[i] == 1) {
                     r = 58; g = 138; b = 218;
@@ -571,10 +573,10 @@ public final class TectonicRender {
      * maps stay readable whatever satellite scheme is selected.
      */
     static void drawWater(PlanetState pl, int[] buf, Palette pal) {
-        final int N = pl.N;
-        final int[] lakeC = pal != null ? pal.lake : new int[]{44, 108, 172};
-        final int[] saltC = pal != null ? pal.salt : new int[]{214, 208, 188};
-        final int[] riverC = pal != null ? pal.river : new int[]{48, 104, 176};
+        int N = pl.N;
+        int[] lakeC = pal != null ? pal.lake : new int[]{44, 108, 172};
+        int[] saltC = pal != null ? pal.salt : new int[]{214, 208, 188};
+        int[] riverC = pal != null ? pal.river : new int[]{48, 104, 176};
         for (int i = 0; i < N; i++) {
             int bi = pl.biome[i];
             if (bi == Biomes.ICE_SHEET || bi == Biomes.SNOW) continue;    // no open water on ice
@@ -584,7 +586,7 @@ public final class TectonicRender {
             } else if (pl.lake[i] == 2) {
                 rgb = pack(saltC[0], saltC[1], saltC[2]);
             } else if (pl.river[i] != 0) {
-                double s = Math.min(1, Math.log10(1 + pl.discharge[i]) / 3.0);
+                double s = FastMath.min(1, FastMath.log10(1 + pl.discharge[i]) / 3.0);
                 double a = 0.35 + 0.5 * s;
                 rgb = pack(
                         Noise.lerp((rgb >> 16) & 0xFF, riverC[0], a),
@@ -600,7 +602,7 @@ public final class TectonicRender {
     }
 
     private static int channel(double v) {
-        int i = (int) Math.round(v);
-        return i < 0 ? 0 : (i > 255 ? 255 : i);
+        int i = (int) FastMath.round(v);
+        return i < 0 ? 0 : (FastMath.min(i, 255));
     }
 }

@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import net.jafama.FastMath;
+
 import java.util.Arrays;
 
 /**
@@ -104,7 +106,7 @@ public final class HydrologySim {
                 int j = yy * W + wrapX(x + NB8X[d]);
                 if (visited[j] != 0) continue;
                 visited[j] = 1;
-                fill[j] = (float) Math.max(s.elev[j], fill[i] + EPS * (0.25 + 1.5 * s.jitter[j]));
+                fill[j] = (float) FastMath.max(s.elev[j], fill[i] + EPS * (0.25 + 1.5 * s.jitter[j]));
                 heap.push(j, fill[j]);
             }
         }
@@ -158,7 +160,7 @@ public final class HydrologySim {
 
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
-                s.discharge[i] = (float) (s.elev[i] >= sea ? Math.max(15, s.precip[i]) / 1000.0 : 0);
+                s.discharge[i] = (float) (s.elev[i] >= sea ? FastMath.max(15, s.precip[i]) / 1000.0 : 0);
             }
         });
         for (int k = 0; k < landCount; k++) {
@@ -273,7 +275,7 @@ public final class HydrologySim {
                 if (s.lake[i] != 1) continue;
                 if (s.precip[i] >= 250) continue;
                 if (s.temp[i] < -2.0) continue;
-                double climateThreshold = Math.max(0, (s.temp[i] + 10) * 10);
+                double climateThreshold = FastMath.max(0, (s.temp[i] + 10) * 10);
                 double totalWaterInput = s.precip[i] + (s.discharge[i] * 2.2);
                 if (totalWaterInput < climateThreshold) s.lake[i] = 2;
             }
@@ -290,7 +292,7 @@ public final class HydrologySim {
                             for (int dx = -1; dx <= 1; dx++) {
                                 if (dx == 0 && dy == 0) continue;
                                 int nx = wrapX(x + dx);
-                                int ny = Math.max(0, Math.min(H - 1, y + dy));
+                                int ny = FastMath.max(0, FastMath.min(H - 1, y + dy));
                                 byte t = copy[ny * W + nx];
                                 if (t == 1) wet++;
                                 else if (t == 2) dry++;
@@ -334,10 +336,10 @@ public final class HydrologySim {
             int j = s.flowTo[i];
             if (j < 0) continue;
 
-            double slope = Math.max(0, s.elev[i] - s.elev[j]) / 900.0;
+            double slope = FastMath.max(0, s.elev[i] - s.elev[j]) / 900.0;
             double q = s.discharge[i];
             double eroded = K * q * slope;
-            eroded = Math.min(eroded, Math.max(0, s.elev[i] - Math.max(sea - 40, s.elev[j])) * 0.62);
+            eroded = FastMath.min(eroded, FastMath.max(0, s.elev[i] - FastMath.max(sea - 40, s.elev[j])) * 0.62);
             s.elev[i] = (float) (s.elev[i] - eroded);
             sed[i] = (float) (sed[i] + eroded);
 
@@ -353,13 +355,13 @@ public final class HydrologySim {
                 double dump = sed[i] * depK;
                 if (dump > 0) {
                     double room = sea + 4 - s.elev[j];
-                    double used = Math.min(dump * 0.7, Math.max(0, room));
+                    double used = FastMath.min(dump * 0.7, FastMath.max(0, room));
                     s.elev[j] = (float) (s.elev[j] + used);
                     int x = j % W, y = j / W;
                     double rest = (dump - used) * 0.4;
                     for (int d = 0; d < 4 && rest > 0.01; d++) {
                         int nx2 = d == 0 ? wrapX(x + 1) : d == 1 ? wrapX(x - 1) : x;
-                        int ny2 = d == 2 ? Math.min(H - 1, y + 1) : d == 3 ? Math.max(0, y - 1) : y;
+                        int ny2 = d == 2 ? FastMath.min(H - 1, y + 1) : d == 3 ? FastMath.max(0, y - 1) : y;
                         int jj = ny2 * W + nx2;
                         if (s.elev[jj] < sea) {
                             s.elev[jj] = (float) (s.elev[jj] + rest * 0.5);

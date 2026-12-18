@@ -11,7 +11,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The planet state holds all buffers of a planet and some other parameters. */
+ * The planet state holds the current state of a planet.
+ * <p>
+ *     A planet is a grid fo W*H, where H = W/2. Each cell is mapped to a cube-sphere side.
+ *     All cell properties are stored in flat arrays (size N, or 3*N for 3-vectors).
+ * </p>
+ * <p>
+ *     Material frames are the rock store. Each plate owns a full map of the sphere stored as a
+ *     cube of 6 faces of F*F cells. A plate is M = 6 * F * F.
+ * </p>
+ **/
 public final class PlanetState {
     public final TectonicParams params;
     public final int W, H, N;
@@ -34,11 +43,19 @@ public final class PlanetState {
     /** latitude (rad) per row. */
     public final float[] latRad;
 
-    /* per-plate material frames: the authoritative rock store, [plate * M + cell] */
-    public final int[] crustAll;       // VOID / OCEANIC / CONTINENTAL
+    /*
+    * Per-plate material frames.
+    * The crustAll, elevAll, and ageAll arrays below pack all plates back to back in flat arrays.
+    * Each is M, so the resulting is plateCount * M.
+    */
+    /** Crust type: VOID / OCEANIC / CONTINENTAL **/
+    public final int[] crustAll;
+    /** Elevation in meters. **/
     public final float[] elevAll;
-    public final int[] ageAll;         // Myr since the rock formed
-    public final float[] matDir;       // unit direction of each material cell, 3 * M
+    /** Myr since the rock formed. **/
+    public final int[] ageAll;
+    /** Unit direction of each material cell, 3*M. **/
+    public final float[] matDir;
     public final float[] detailFineM;
     public final float[] detailRidgeM;
 
@@ -65,7 +82,9 @@ public final class PlanetState {
     public final float[] jitter;
 
     /* world space (current time) */
-    public final int[] owner;
+    /** The plate that currently covers the cell. This stores the plate number in [0, plateCount), or -1 if no plate is there. **/
+    public final int[] plate;
+    /** The cell underneath. Stores the cell index inside the owner plate's own cube, in [0, M). **/
     public final int[] src;
     public final float[] elev;
     public final int[] crust;
@@ -140,7 +159,7 @@ public final class PlanetState {
         cosLat = new float[H];
         latRad = new float[H];
 
-        final int matCells = light ? 0 : plateCount * M;
+        int matCells = light ? 0 : plateCount * M;
         crustAll = new int[matCells];
         elevAll = new float[matCells];
         ageAll = new int[matCells];
@@ -165,7 +184,7 @@ public final class PlanetState {
 
         jitter = new float[N];
 
-        owner = new int[N];
+        plate = new int[N];
         src = new int[N];
         elev = new float[N];
         crust = new int[N];

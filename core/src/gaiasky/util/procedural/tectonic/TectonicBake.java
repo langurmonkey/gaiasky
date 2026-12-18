@@ -10,6 +10,7 @@ package gaiasky.util.procedural.tectonic;
 import com.beust.jcommander.JCommander;
 import com.beust.jcommander.Parameter;
 import com.beust.jcommander.ParameterException;
+import net.jafama.FastMath;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -177,7 +178,7 @@ public final class TectonicBake {
         p.tempOffset = cli.tempOffset;
 
         int steps = cli.steps;
-        int scale = Math.max(1, cli.scale);
+        int scale = FastMath.max(1, cli.scale);
         String prefix = cli.out.endsWith(".png")
                 ? cli.out.substring(0, cli.out.length() - 4) : cli.out;
         String bin = cli.bin;
@@ -228,7 +229,7 @@ public final class TectonicBake {
             dumpFloats(dump + "_hi_windU.f32", hi.windU);
             dumpFloats(dump + "_hi_windV.f32", hi.windV);
             dumpFloats(dump + "_hi_age.f32", floats(hi.age));
-            dumpFloats(dump + "_hi_owner.f32", floats(hi.owner));
+            dumpFloats(dump + "_hi_owner.f32", floats(hi.plate));
             dumpFloats(dump + "_hi_crust.f32", floats(hi.crust));
             dumpFloats(dump + "_hi_crustAll.f32", floats(hi.crustAll));
             dumpFloats(dump + "_hi_bType.f32", floats(hi.bType));
@@ -302,8 +303,8 @@ public final class TectonicBake {
             if (s.river[i] != 0) rivers++;
             if (s.lake[i] == 1) lakes++;
             else if (s.lake[i] == 2) salt++;
-            minE = Math.min(minE, s.elev[i]);
-            maxE = Math.max(maxE, s.elev[i]);
+            minE = FastMath.min(minE, s.elev[i]);
+            maxE = FastMath.max(maxE, s.elev[i]);
             tempSum += s.temp[i];
             precipSum += s.precip[i];
             if (s.elev[i] >= p.seaLevel) landPrecipSum += s.precip[i];
@@ -317,7 +318,7 @@ public final class TectonicBake {
                         + "rivers %.2f%%  lakes %.2f%%  salt flats %.2f%%%n",
                 p.seed, s.W, s.H, s.plateCount, s.stepCount, s.riftLog.size(),
                 minE, maxE, 100.0 * land / s.N, tempSum / s.N, precipSum / s.N,
-                landPrecipSum / Math.max(1, land),
+                landPrecipSum / FastMath.max(1, land),
                 100.0 * rivers / s.N, 100.0 * lakes / s.N, 100.0 * salt / s.N));
         sb.append("biomes:");
         for (int b = 0; b < Biomes.COUNT; b++) {
