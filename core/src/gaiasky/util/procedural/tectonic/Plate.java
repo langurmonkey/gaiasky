@@ -7,6 +7,8 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import gaiasky.util.math.QuaternionDouble;
+
 /**
  * One rigid plate: its Euler pole and spin rate ({@link #omega}), what the mantle
  * underneath is trying to do to it ({@link #drive}, {@link #baseRate}, {@link #restRate})
@@ -20,12 +22,14 @@ public final class Plate {
     public final double[] drive = new double[3];
     public double baseRate;
     public double restRate;
-    /** Accumulated rotation, quaternion (w, x, y, z). */
-    public final double[] q = {1, 0, 0, 0};
+    /** Accumulated rotation of the plate's material frame. */
+    public final QuaternionDouble q = new QuaternionDouble();
     public double lock = 1;
+    /** Is this a continental plate? **/
     public boolean continental;
+    /** Area of the plate. **/
     public double area;
-    /** Seed direction on the sphere (centre of the plate's Voronoi cell at t = 0). */
+    /** Seed direction on the sphere (center of the plate's Voronoi cell at t = 0). */
     public final double[] seed = new double[3];
     public final int id;
 

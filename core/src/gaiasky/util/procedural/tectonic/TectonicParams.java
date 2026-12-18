@@ -10,11 +10,11 @@ package gaiasky.util.procedural.tectonic;
 import net.jafama.FastMath;
 
 /**
- * Parameters of the tectonic planet generator.
+ * User-facing parameters of the tectonic planet generator.
  */
 public final class TectonicParams {
 
-    /** Million years per simulation step. */
+    /** Delta time, in Myr per simulation step. */
     public static final double DT_MYR = 2.0;
     /** Celsius lost per km of altitude. */
     public static final double LAPSE = 5.5;

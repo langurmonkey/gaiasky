@@ -7,6 +7,7 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import gaiasky.util.math.QuaternionDouble;
 import net.jafama.FastMath;
 
 import java.util.ArrayList;
@@ -107,7 +108,7 @@ public final class TectonicSim {
         return cube().dirToMat(x, y, z);
     }
 
-    /** Neighbours of a material cell, found geometrically so face edges are crossed. */
+    /** Neighbors of a material cell, found geometrically so face edges are crossed. */
     private int matNeighbors(int m, int[] outArr) {
         double[] d = mnD, t1 = mnT1, t2 = mnT2;
         matToDir(m, d);
@@ -170,30 +171,6 @@ public final class TectonicSim {
     /* =====================================================================
      *  Quaternions and plate kinematics
      * ===================================================================== */
-
-    private static double[] quatFromAxisAngle(double ax, double ay, double az, double ang) {
-        double h = ang * 0.5, sn = FastMath.sin(h);
-        return new double[]{Math.cos(h), ax * sn, ay * sn, az * sn};
-    }
-
-    /** a * b: apply b first, then a. */
-    private static double[] quatMul(double[] a, double[] b) {
-        return new double[]{
-                a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
-                a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
-                a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
-                a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
-        };
-    }
-
-    private static void quatNormalize(double[] q) {
-        double m = FastMath.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-        if (m == 0) m = 1;
-        q[0] /= m;
-        q[1] /= m;
-        q[2] /= m;
-        q[3] /= m;
-    }
 
     /** Velocity of a plate at a given cell, rad/Myr (tangent vector). */
     private void plateVelocity(Plate P, int cell, double[] out) {
@@ -502,6 +479,7 @@ public final class TectonicSim {
 
         evolvePlateMotion();
 
+        QuaternionDouble dq = new QuaternionDouble();
         for (int k = 0; k < s.plates.size(); k++) {
             Plate P = s.plates.get(k);
             P.lock = 1;
@@ -509,10 +487,9 @@ public final class TectonicSim {
             double mag = hypot3(w0, w1, w2);
             if (mag > 1e-12) {
                 double ang = mag * TectonicParams.DT_MYR * spd;
-                double[] dq = quatFromAxisAngle(w0 / mag, w1 / mag, w2 / mag, ang);
-                double[] q = quatMul(dq, P.q);
-                quatNormalize(q);
-                System.arraycopy(q, 0, P.q, 0, 4);
+                // P.q = dq * P.q, then renormalize
+                dq.setFromAxisRad(w0 / mag, w1 / mag, w2 / mag, ang);
+                P.q.mulLeft(dq).nor();
             }
         }
 
@@ -975,10 +952,10 @@ public final class TectonicSim {
         double[] invQ = new double[4 * PC];
         for (int pid = 0; pid < PC; pid++) {
             Plate P = s.plates.get(pid);
-            invQ[4 * pid] = P.q[0];
-            invQ[4 * pid + 1] = -P.q[1];
-            invQ[4 * pid + 2] = -P.q[2];
-            invQ[4 * pid + 3] = -P.q[3];
+            invQ[4 * pid] = P.q.w;
+            invQ[4 * pid + 1] = -P.q.x;
+            invQ[4 * pid + 2] = -P.q.y;
+            invQ[4 * pid + 3] = -P.q.z;
         }
 
         /* Cells are independent, so the sweep runs in parallel over rows. Each cell still
@@ -1146,7 +1123,7 @@ public final class TectonicSim {
                 }
 
                 Plate P = s.plates.get(best);
-                double qw = P.q[0], qx = -P.q[1], qy = -P.q[2], qz = -P.q[3];
+                double qw = P.q.w, qx = -P.q.x, qy = -P.q.y, qz = -P.q.z;
                 int i3 = 3 * i;
                 double vx = dir[i3], vy = dir[i3 + 1], vz = dir[i3 + 2];
                 double tx = 2 * (qy * vz - qz * vy);
