@@ -55,9 +55,9 @@ public final class HydrologySim {
      * ===================================================================== */
 
     public void computeHydrology(boolean applyErosion) {
-        final float[] fill = s.fill;
-        final byte[] visited = new byte[N];
-        final PitQueue heap = new PitQueue(N + 8, fill);
+        float[] fill = s.fill;
+        byte[] visited = new byte[N];
+        PitQueue heap = new PitQueue(N + 8, fill);
 
         boolean anyOcean = false;
         for (int i = 0; i < N; i++) {
@@ -84,7 +84,10 @@ public final class HydrologySim {
                 for (int d = 0; d < 8 && !coast; d++) {
                     int yy = y + NB8Y[d];
                     if (yy < 0 || yy >= H) continue;
-                    if (visited[yy * W + wrapX(x + NB8X[d])] == 0) coast = true;
+                    if (visited[yy * W + wrapX(x + NB8X[d])] == 0) {
+                        coast = true;
+                        break;
+                    }
                 }
                 if (coast) heap.push(i, fill[i]);
             }
@@ -179,11 +182,11 @@ public final class HydrologySim {
      * floats is exact, unlike bucketing the values.
      */
     private void sortByFillDesc() {
-        final int[] order = s.order;
-        final float[] fill = s.fill;
+        int[] order = s.order;
+        float[] fill = s.fill;
         if (sortTmp == null || sortTmp.length < N) sortTmp = new int[N];
-        final int[] tmp = sortTmp;
-        final int[] count = radixCount;
+        int[] tmp = sortTmp;
+        int[] count = radixCount;
 
         /* Only the land drains: water leaves the grid at the coast and never picks up
            discharge again, so the sea cells carry nothing and their place in the order is
@@ -204,7 +207,7 @@ public final class HydrologySim {
                 sum += c;
             }
             for (int i = 0; i < n; i++) {
-                final int v = order[i];
+                int v = order[i];
                 tmp[count[key(fill[v], shift)]++] = v;
             }
             System.arraycopy(tmp, 0, order, 0, n);
@@ -225,8 +228,8 @@ public final class HydrologySim {
     /** A finer grid turns every one-cell dip into a lake; keep only real bodies. */
     private void removeLakeSpeckle() {
         final int MIN_CELLS = 5;
-        final byte[] seen = new byte[N];
-        final int[] stack = new int[4096];
+        byte[] seen = new byte[N];
+        int[] stack = new int[4096];
         int[] member = new int[8];
         int memberN = 0;
         for (int i0 = 0; i0 < N; i0++) {
@@ -276,7 +279,7 @@ public final class HydrologySim {
             }
         });
         for (int pass = 0; pass < 2; pass++) {
-            final byte[] copy = s.lake.clone();
+            byte[] copy = s.lake.clone();
             Par.range(H, (y0, y1) -> {
                 for (int y = y0; y < y1; y++) {
                     for (int x = 0; x < W; x++) {
@@ -306,7 +309,7 @@ public final class HydrologySim {
     public void updateRiverMask() {
         double t = s.params.riverDensity / 100.0;
         double resScale = (W / 512.0) * (W / 512.0);
-        final double threshold = Noise.lerp(26, 2.2, t * t) * resScale;
+        double threshold = Noise.lerp(26, 2.2, t * t) * resScale;
         Par.range(N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 s.river[i] = (byte) ((s.flowTo[i] >= 0 && s.discharge[i] > threshold && s.lake[i] == 0) ? 1 : 0);
@@ -320,10 +323,10 @@ public final class HydrologySim {
 
     /** Stream power with sediment transport, floodplains and deltas. */
     public void fluvialErosion() {
-        final double K = 3.2 * (s.params.erosion / 50.0);
-        final double depK = s.params.deposition / 50.0;
+        double K = 3.2 * (s.params.erosion / 50.0);
+        double depK = s.params.deposition / 50.0;
         if (K <= 0) return;
-        final float[] sed = s.sediment;
+        float[] sed = s.sediment;
         Arrays.fill(sed, 0f);
 
         for (int k = 0; k < landCount; k++) {
