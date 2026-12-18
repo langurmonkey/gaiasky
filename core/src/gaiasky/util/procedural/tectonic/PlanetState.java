@@ -32,10 +32,11 @@ public final class PlanetState {
 
     public int stepCount;
     public String stage = "empty";
-    public TectonicRng.Stream rng;
+    public TectonicRng.StreamJava rng;
     public int seedNum;
 
-    /* geometry (static) */
+    // Geometry (static)
+    // -----------------
     /** Unit vector per cell, 3 * N. */
     public final float[] dir;
     /** cos(lat) per row. */
@@ -44,7 +45,8 @@ public final class PlanetState {
     public final float[] latRad;
 
     /*
-    * Per-plate material frames.
+    * Material Frames
+    * ---------------
     * The crustAll, elevAll, and ageAll arrays below pack all plates back to back in flat arrays.
     * Each is M, so the resulting is plateCount * M.
     */
@@ -65,7 +67,8 @@ public final class PlanetState {
     public final double[] hotspotDir;       // unit direction, 3 per hotspot
     public final double[] hotspotStrength;
 
-    /* plate-level interaction */
+    // Plate-leve interaction
+    // ----------------------
     public final float[] collide;           // MAX_PLATES
     public final float[] collidePair;       // MAX_PLATES^2
     public final float[] weld;
@@ -81,13 +84,17 @@ public final class PlanetState {
     /** Breaks grid-aligned drainage. */
     public final float[] jitter;
 
-    /* world space (current time) */
+    // World view (current time)
+    // -------------------------
     /** The plate that currently covers the cell. This stores the plate number in [0, plateCount), or -1 if no plate is there. **/
     public final int[] plate;
     /** The cell underneath. Stores the cell index inside the owner plate's own cube, in [0, M). **/
     public final int[] src;
+    /** Elevation at each world cell. **/
     public final float[] elev;
+    /** Crust type at each world cell. **/
     public final int[] crust;
+    /** Age in Myr at each world cell. **/
     public final float[] age;
     public final int[] overlap;
     public final int[] freshCrust;
@@ -95,8 +102,10 @@ public final class PlanetState {
     public final float[] loseElev;
     public final int[] loseCont;
 
-    /* boundary bands, rebuilt every step */
-    public final int[] bType;               // 0 none, 1 divergent, 2 convergent, 3 transform
+    // Boundaries, rebuilt every step
+    // ------------------------------
+    /** Boundary type: 0 none, 1 divergent, 2 convergent, 3 transform. **/
+    public final int[] bType;
     public final int[] bDist;
     public final float[] bRate;
     public final int[] bSub;
@@ -107,7 +116,8 @@ public final class PlanetState {
     /** Warps the climate belts off straight lines. */
     public final float[] climNoise;
 
-    /* climate */
+    // Climate
+    // -------
     public final float[] temp;
     public final float[] sst;
     public final float[] windU;
@@ -120,7 +130,8 @@ public final class PlanetState {
     /** Speed the ocean-current layer normalizes against. */
     public double curRef = 0.34;
 
-    /* hydrology */
+    // Hydrology
+    // ---------
     public final float[] fill;
     public final float[] discharge;
     public final byte[] lake;           // 0 none, 1 lake, 2 salt flat
@@ -131,7 +142,8 @@ public final class PlanetState {
     /** True for a refined planet: no material frames, the world grid is the rock store. */
     public final boolean light;
 
-    /* scratch */
+    // Scratch (temporary buffers)
+    // ---------------------------
     public final float[] tmpA;
     public final float[] tmpB;
     public final float[] tmpC;

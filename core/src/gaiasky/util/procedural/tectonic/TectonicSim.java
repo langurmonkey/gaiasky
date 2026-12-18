@@ -226,7 +226,7 @@ public final class TectonicSim {
         int W = s.W, H = s.H, N = s.N;
         int seedNum = TectonicRng.hashString(p.seed);
         s.seedNum = seedNum;
-        TectonicRng.Stream rng = new TectonicRng.Stream(seedNum);
+        TectonicRng.StreamJava rng = new TectonicRng.StreamJava(seedNum);
         s.rng = rng;
         s.stepCount = 0;
         s.stage = "tectonic";
@@ -643,7 +643,7 @@ public final class TectonicSim {
 
     private void evolvePlateMotion() {
         int PC = s.plateCount;
-        TectonicRng.Stream rng = s.rng;
+        TectonicRng.StreamJava rng = s.rng;
         TectonicParams p = s.params;
         double drift = p.plateDrift / 100.0;
         double breakup = (p.breakup == 0 ? 50 : p.breakup) / 100.0;
@@ -866,7 +866,7 @@ public final class TectonicSim {
     /** Tear one suture open and shove the two halves apart. */
     private boolean riftSuture(int a, int b) {
         int PC = s.plateCount;
-        TectonicRng.Stream rng = s.rng;
+        TectonicRng.StreamJava rng = s.rng;
         final int cool = 70;
 
         cutSuture(a, b);

@@ -143,7 +143,7 @@ public final class TectonicRefine {
         TectonicSim.buildGeometry(out);
 
         out.seedNum = src.seedNum;
-        out.rng = new TectonicRng.Stream(src.seedNum ^ 0x9e3779b9);
+        out.rng = new TectonicRng.StreamJava(src.seedNum ^ 0x9e3779b9);
         out.stepCount = src.stepCount;
         out.plates.addAll(src.plates);
         out.hotspotCount = src.hotspotCount;

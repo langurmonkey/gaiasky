@@ -7,17 +7,11 @@
 
 package gaiasky.util.procedural.tectonic;
 
+import java.util.Random;
+
 /**
- * RNG of the tectonic generator. Replaces the single mulberry32 stream of the reference
- * with two flavours:
- * <ul>
- *     <li>{@link #cell(int, int, int)} and friends: a pure hash of (cell, step, salt), so the
- *     value does not depend on the order in which cells are visited. This is what lets a
- *     compute shader reproduce the same result, and it is used at every per-cell draw.</li>
- *     <li>{@link Stream}: an exact port of mulberry32, kept for the plate-level draws
- *     (a few dozen per step), which stay sequential on the CPU in every backend.</li>
- * </ul>
- */
+ * RNG of the tectonic generator.
+ **/
 public final class TectonicRng {
 
     private TectonicRng() {
@@ -64,6 +58,19 @@ public final class TectonicRng {
             int t = (a ^ (a >>> 15)) * (a | 1);
             t = (t + (t ^ (t >>> 7)) * (61 | t)) ^ t;
             return ((t ^ (t >>> 14)) & 0xFFFFFFFFL) / 4294967296.0;
+        }
+    }
+
+    /** Stream implementation using {@link Random}. */
+    public static final class StreamJava {
+        private final Random rnd;
+
+        public StreamJava(int seed) {
+            rnd = new Random(seed);
+        }
+
+        public double next() {
+            return rnd.nextDouble();
         }
     }
 }
