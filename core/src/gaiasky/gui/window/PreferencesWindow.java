@@ -3956,6 +3956,9 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         int newShadowResolution = Integer.parseInt(smResolution.getText());
         int newShadowNumber = nShadows.getSelected().value;
         boolean reloadShadows = shadowsCb.isChecked() && (settings.scene.renderer.shadow.resolution != newShadowResolution || settings.scene.renderer.shadow.number != newShadowNumber);
+        // Persisted even with shadows off, so the values are not lost when they are disabled.
+        settings.scene.renderer.shadow.resolution = newShadowResolution;
+        settings.scene.renderer.shadow.number = newShadowNumber;
 
         // Procedural generation texture resolution
         int pgHeight = (int) pgResolution.getValue();
@@ -4264,12 +4267,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         }
 
         if (reloadShadows) {
-            GaiaSky.postRunnable(() -> {
-                settings.scene.renderer.shadow.resolution = newShadowResolution;
-                settings.scene.renderer.shadow.number = newShadowNumber;
-
-                EventManager.publish(Event.REBUILD_SHADOW_MAP_DATA_CMD, this);
-            });
+            GaiaSky.postRunnable(() -> EventManager.publish(Event.REBUILD_SHADOW_MAP_DATA_CMD, this));
         }
 
         if (reloadLang) {

@@ -103,14 +103,18 @@ public class ShadowMapRenderPass extends RenderPass {
      */
     public void buildShadowMapData() {
         // Dispose current.
-        shadowMapEntities.forEach(entity -> {
-            var scaffolding = Mapper.modelScaffolding.get(entity);
-            if (scaffolding != null && scaffolding.shadowMapFb != null) {
-                scaffolding.shadowMapFb.dispose();
-                scaffolding.shadowMapFb = null;
-            }
-        });
-        shadowMapEntities.clear();
+        // Null-safe: the pass may still be uninitialized when shadows are switched on (see
+        // RenderPass.ensureInitialized()), and the rebuild event can arrive before it runs.
+        if (shadowMapEntities != null) {
+            shadowMapEntities.forEach(entity -> {
+                var scaffolding = Mapper.modelScaffolding.get(entity);
+                if (scaffolding != null && scaffolding.shadowMapFb != null) {
+                    scaffolding.shadowMapFb.dispose();
+                    scaffolding.shadowMapFb = null;
+                }
+            });
+            shadowMapEntities.clear();
+        }
 
         if (shadowCandidates == null) {
             shadowCandidates = new ArrayList<>(GaiaSky.settings().scene.renderer.shadow.number);
@@ -244,6 +248,9 @@ public class ShadowMapRenderPass extends RenderPass {
     private void renderShadowMapCandidates(List<Entity> candidates,
                                            int shadowNRender,
                                            ICamera camera) {
+        if (candidates == null)
+            return;
+
         var renderAssets = sceneRenderer.getRenderAssets();
         int nShadows = FastMath.min(candidates.size(), GaiaSky.settings().scene.renderer.shadow.number);
         for (int i = 0; i < nShadows; i++) {
@@ -375,7 +382,7 @@ public class ShadowMapRenderPass extends RenderPass {
             var absD = debugObjAbs.tov3d(new Vector3D());
             var sunD = new Vector3D(pl.position.x, pl.position.y, pl.position.z).add(new Vector3D(camera.getPos().x.doubleValue(), camera.getPos().y.doubleValue(), camera.getPos().z.doubleValue()));
             var trueDir = absD.sub(sunD).nor();
-            double dot = Math.max(-1.0, Math.min(1.0, trueDir.x * cam.direction.x + trueDir.y * cam.direction.y + trueDir.z * cam.direction.z));
+            double dot = Math.clamp(trueDir.x * cam.direction.x + trueDir.y * cam.direction.y + trueDir.z * cam.direction.z, -1.0, 1.0);
             dirErrDeg = FastMath.toDegrees(FastMath.acos(dot));
         }
 

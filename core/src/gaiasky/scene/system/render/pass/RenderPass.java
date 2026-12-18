@@ -21,6 +21,8 @@ public abstract class RenderPass implements Disposable {
     protected final SceneRenderer sceneRenderer;
     protected boolean enabled;
     protected Supplier<Boolean> condition;
+    /** Whether {@link #initializeRenderPass()} has already run. */
+    private boolean initialized;
 
     public RenderPass(SceneRenderer renderer, boolean enabled, Supplier<Boolean> condition) {
         this.sceneRenderer = renderer;
@@ -63,9 +65,29 @@ public abstract class RenderPass implements Disposable {
     protected abstract void initializeRenderPass();
 
     public void initialize() {
-        if (enabled && (condition == null || condition.get())) {
+        ensureInitialized();
+    }
+
+    /**
+     * Initializes the pass now if it is active and has not been initialized yet. A pass whose
+     * condition was false at startup (shadows deactivated, for instance) was skipped by
+     * {@link #initialize()}, so it has to be initialized when it first becomes active.
+     */
+    public void ensureInitialized() {
+        if (!initialized && isActive()) {
             initializeRenderPass();
+            initialized = true;
         }
+    }
+
+    /** Whether the pass has been initialized (its condition may have been false at startup). */
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    /** Whether the pass is enabled and its condition, if any, holds. */
+    protected boolean isActive() {
+        return enabled && (condition == null || condition.get());
     }
 
     /**
@@ -79,7 +101,9 @@ public abstract class RenderPass implements Disposable {
     protected abstract void renderPass(ICamera camera, Object... params);
 
     public final void render(ICamera camera, Object... params) {
-        if (enabled && (condition == null || condition.get())) {
+        if (isActive()) {
+            // Lazy init: the pass may have been skipped at startup and activated later.
+            ensureInitialized();
             renderPass(camera, params);
         }
     }
