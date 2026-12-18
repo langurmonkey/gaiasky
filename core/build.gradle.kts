@@ -410,7 +410,7 @@ tasks.register<Copy>("copyRootFiles") {
         include("README.md", "LICENSE.md", "AUTHORS.md", "CONTRIBUTORS.md")
     }
     from("${coreProject.rootDir}/assets/icon") {
-        include("gs_round_256.png", "gs_icon.ico", "gs_icon.svg", "gsvr_round_256.png", "gsvr_icon.ico")
+        include("gs_round_256.png", "gs_macos_512.png", "gs_icon.ico", "gs_icon.svg", "gsvr_round_256.png", "gsvr_icon.ico")
     }
     into("${coreExtra("distDir")}")
 }

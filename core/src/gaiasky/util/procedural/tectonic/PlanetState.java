@@ -23,10 +23,13 @@ import java.util.List;
  **/
 public final class PlanetState {
     public final TectonicParams params;
-    public final int W, H, N;
+    /** Regular grid width and height, for the world grid. **/
+    public final int W, H;
+    /** Number of cells in the world grid, W*H. **/
+    public final int N;
     /** Side of one face of the cubed-sphere material frames. */
     public final int F;
-    /** Cells per plate material frame (6 * F * F). */
+    /** Number of cells per plate material frame (6 * F * F). */
     public final int M;
     public final int plateCount;
 
@@ -61,14 +64,17 @@ public final class PlanetState {
     public final float[] detailFineM;
     public final float[] detailRidgeM;
 
+    /** List of tectonic plates. **/
     public final List<Plate> plates = new ArrayList<>();
     public final List<int[]> riftLog = new ArrayList<>();
     public int hotspotCount;
-    public final double[] hotspotDir;       // unit direction, 3 per hotspot
+    /** Fixed unit vector in the mantle, in world frame. **/
+    public final double[] hotspotDir;
+    /** Strength for each hotspot, models plume size and material flux. **/
     public final double[] hotspotStrength;
 
-    // Plate-leve interaction
-    // ----------------------
+    // Plate-level interaction
+    // -----------------------
     public final float[] collide;           // MAX_PLATES
     public final float[] collidePair;       // MAX_PLATES^2
     public final float[] weld;

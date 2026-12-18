@@ -14,15 +14,6 @@ import java.util.Arrays;
 /**
  * CPU implementation of the hydrology simulation: depression filling, flow
  * directions, drainage accumulation, lakes, salt flats, the river mask and fluvial erosion.
- * <p>
- * This is the part of the simulation that is hardest to parallelize: the depression fill is a
- * single greedy flood and the accumulation walks a drainage DAG in fill order, so those two
- * stay sequential in every backend, which is why they live in their own class. What can be
- * split (flow directions, the masks, the lake and salt-flat passes) is. The flood runs on a
- * radix heap and seeds only the sea cells that touch land, and the drainage sort keeps only
- * the land cells and is a radix sort on the float bits instead of a comparison sort. The fill
- * field is uniquely determined by "pop the lowest fill", so all of that gives the same answer
- * as the reference, down to the bit.
  */
 public final class HydrologySim {
 

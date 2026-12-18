@@ -189,11 +189,6 @@ public final class TectonicSim {
                 : -5685 - 700 * (1 - FastMath.exp(-(a - 80) / 90));
     }
 
-    /** Mirror of {@code FastMath.hypot(a, b, c)}. */
-    private static double hypot3(double x, double y, double z) {
-        return FastMath.sqrt(x * x + y * y + z * z);
-    }
-
     /* =====================================================================
      *  Generation
      * ===================================================================== */
@@ -219,13 +214,19 @@ public final class TectonicSim {
         s.plates.clear();
         double[][] seeds = new double[PC][];
         for (int i = 0; i < PC; i++) {
-            double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
+            double z = rng.next() * 2 - 1;
+            double th = rng.next() * 2 * FastMath.PI;
+            double r = FastMath.sqrt(1 - z * z);
+            // Unit vector direction, seed point position.
             double[] sd = {r * FastMath.cos(th), r * FastMath.sin(th), z};
             seeds[i] = sd;
-            double pz = rng.next() * 2 - 1, pth = rng.next() * 2 * FastMath.PI, pr = FastMath.sqrt(1 - pz * pz);
+            double pz = rng.next() * 2 - 1, pth = rng.next() * 2 * FastMath.PI;
+            double pr = FastMath.sqrt(1 - pz * pz);
             double sgn = rng.next() < 0.5 ? -1 : 1;
             double rate = (0.12 + rng.next() * 0.55) * FastMath.PI / 180;
-            double dx = pr * FastMath.cos(pth) * sgn, dy = pr * FastMath.sin(pth) * sgn, dz = pz * sgn;
+            double dx = pr * FastMath.cos(pth) * sgn;
+            double dy = pr * FastMath.sin(pth) * sgn;
+            double dz = pz * sgn;
             Plate P = new Plate(i, sd);
             P.omega[0] = dx * rate;
             P.omega[1] = dy * rate;
@@ -361,7 +362,7 @@ public final class TectonicSim {
                     double sx = s.dir[3 * j] - s.dir[3 * i];
                     double sy = s.dir[3 * j + 1] - s.dir[3 * i + 1];
                     double sz = s.dir[3 * j + 2] - s.dir[3 * i + 2];
-                    double sl = hypot3(sx, sy, sz);
+                    double sl = FastMath.hypot(sx, sy, sz);
                     if (sl == 0) sl = 1;
                     double closing = ((vB[0] - vA[0]) * sx + (vB[1] - vA[1]) * sy
                             + (vB[2] - vA[2]) * sz) / sl;
@@ -448,7 +449,7 @@ public final class TectonicSim {
         }
         });
 
-        /* ---- 3.8 hotspots: fixed in the mantle, plates slide over them ---- */
+        /* ---- 3.8 hotspots (mantle plumes): fixed in the mantle, plates slide over them ---- */
         s.hotspotCount = (int) Noise.clamp(p.hotspots, 0, 12);
         for (int k = 0; k < s.hotspotCount; k++) {
             double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
@@ -477,14 +478,16 @@ public final class TectonicSim {
         double eroK = p.erosion / 50.0;
         int step = s.stepCount;
 
+        // Evolve plate motion.
         evolvePlateMotion();
 
+        // Advance rotation of each plate by modifying its quaternion.
         QuaternionDouble dq = new QuaternionDouble();
         for (int k = 0; k < s.plates.size(); k++) {
             Plate P = s.plates.get(k);
             P.lock = 1;
             double w0 = P.omega[0], w1 = P.omega[1], w2 = P.omega[2];
-            double mag = hypot3(w0, w1, w2);
+            double mag = FastMath.hypot(w0, w1, w2);
             if (mag > 1e-12) {
                 double ang = mag * TectonicParams.DT_MYR * spd;
                 // P.q = dq * P.q, then renormalize
@@ -514,7 +517,7 @@ public final class TectonicSim {
         });
 
         /* ---- 4.3 mountain building, trenches, arcs, rifts ---- */
-        /* Left serial: the volcanoes a cell can raise write to their neighbours. */
+        /* Left serial: the volcanoes a cell can raise write to their neighbors. */
         for (int i = 0; i < N; i++) {
             int bt = s.bType[i], bd = s.bDist[i];
 
@@ -604,10 +607,9 @@ public final class TectonicSim {
         s.stepCount++;
     }
 
-    /* =====================================================================
-     *  Plate motion: mantle drive, sutures, welding, break-up
-     * ===================================================================== */
-
+    /**
+     * Plate motion: mantle drive, sutures, welding, break-up.
+     */
     private void evolvePlateMotion() {
         int PC = s.plateCount;
         TectonicRng.StreamJava rng = s.rng;
@@ -635,7 +637,7 @@ public final class TectonicSim {
                 P.restRate = (0.12 + rng.next() * 0.55) * FastMath.PI / 180;
                 P.baseRate = Noise.lerp(P.baseRate, P.restRate, mix);
             }
-            double dl = hypot3(d[0], d[1], d[2]);
+            double dl = FastMath.hypot(d[0], d[1], d[2]);
             if (dl == 0) dl = 1;
             d[0] /= dl;
             d[1] /= dl;
@@ -696,7 +698,7 @@ public final class TectonicSim {
                     if (s.weld[k] < TectonicParams.WELD_BOND) continue;
                     double[] da = s.plates.get(a).drive, db = s.plates.get(b).drive;
                     double ra = s.plates.get(a).baseRate, rb = s.plates.get(b).baseRate;
-                    double mism = hypot3(da[0] * ra - db[0] * rb,
+                    double mism = FastMath.hypot(da[0] * ra - db[0] * rb,
                             da[1] * ra - db[1] * rb,
                             da[2] * ra - db[2] * rb) / TectonicParams.REF_RATE;
                     double frac = totalCont > 0 ? asmCont[root[a]] / totalCont : 0;
@@ -783,7 +785,7 @@ public final class TectonicSim {
             v[0] = Noise.lerp(v[0], P.drive[0] * want, pull);
             v[1] = Noise.lerp(v[1], P.drive[1] * want, pull);
             v[2] = Noise.lerp(v[2], P.drive[2] * want, pull);
-            double mag = hypot3(v[0], v[1], v[2]);
+            double mag = FastMath.hypot(v[0], v[1], v[2]);
             if (mag < 1e-12) {
                 v[0] = P.drive[0] * want;
                 v[1] = P.drive[1] * want;
@@ -793,7 +795,7 @@ public final class TectonicSim {
                 v[0] *= sc;
                 v[1] *= sc;
                 v[2] *= sc;
-                mag = hypot3(v[0], v[1], v[2]);
+                mag = FastMath.hypot(v[0], v[1], v[2]);
                 if (mag > maxRate) {
                     double s2 = maxRate / mag;
                     v[0] *= s2;
@@ -877,7 +879,7 @@ public final class TectonicSim {
         double nx = ca[1] * cb[2] - ca[2] * cb[1];
         double ny = ca[2] * cb[0] - ca[0] * cb[2];
         double nz = ca[0] * cb[1] - ca[1] * cb[0];
-        double nl = hypot3(nx, ny, nz);
+        double nl = FastMath.hypot(nx, ny, nz);
         if (nl < 1e-7) {
             double z = rng.next() * 2 - 1, th = rng.next() * 2 * FastMath.PI, r = FastMath.sqrt(1 - z * z);
             nx = r * FastMath.cos(th);
@@ -900,7 +902,7 @@ public final class TectonicSim {
             d[0] = Noise.lerp(d[0], sgn * nx + jx, mixDrive);
             d[1] = Noise.lerp(d[1], sgn * ny + jy, mixDrive);
             d[2] = Noise.lerp(d[2], sgn * nz + jz, mixDrive);
-            double dl = hypot3(d[0], d[1], d[2]);
+            double dl = FastMath.hypot(d[0], d[1], d[2]);
             if (dl == 0) dl = 1;
             d[0] /= dl;
             d[1] /= dl;
@@ -930,6 +932,19 @@ public final class TectonicSim {
      *  Ownership, gaps, world fields, boundaries
      * ===================================================================== */
 
+    /**
+     * Ownership resolver. For each world cell, visit all plates in order, rotate the cell direction
+     * by the inverse rotation and look the material cell up. If two plates reach the same cell, the
+     * winner is decided by the following rules (in order of importance):
+     * <ol>
+     *     <li>Continental beats oceanic.</li>
+     *     <li>Older oceanic beats younger oceanic.</li>
+     *     <li>Higher elevation.</li>
+     * </ol>
+     * The loser is recorded (<code>loseP</code>) and the collision counted in <code>lCollide</code>.
+     * Oceanic losers are consumed (material -> void), continental losers may be subducted with a
+     * probability per cell.
+     */
     private void resolveOwnership() {
         int W = s.W, H = s.H, N = s.N, M = s.M;
         int[] owner = s.plate, src = s.src;
@@ -1077,7 +1092,10 @@ public final class TectonicSim {
         fillGaps();
     }
 
-    /** Wherever no plate reaches, the mantle fills the gap with brand-new ocean floor. */
+    /**
+     * Wherever no plate reaches. Freshly spreading ridges, the mantle fills the gap with brand-new ocean floor of age 0.
+     * If the rock around is old, the crust is repaired from neighbors. Either way, the cell joins a neighboring plate.
+     **/
     private void fillGaps() {
         int W = s.W, H = s.H, N = s.N, M = s.M;
         int[] nbBuf = this.nbBuf;
@@ -1183,7 +1201,9 @@ public final class TectonicSim {
         }
     }
 
-    /** Copies material into the world arrays and measures each plate's area and centroid. */
+    /**
+     * Copies material into the world arrays and measures each plate's area and centroid.
+     **/
     private void buildWorldFields() {
         int W = s.W, H = s.H, N = s.N, M = s.M;
         for (int i = 0; i < N; i++) {
@@ -1210,7 +1230,7 @@ public final class TectonicSim {
             }
         }
         for (int k = 0; k < TectonicLayout.MAX_PLATES; k++) {
-            double l = hypot3(s.plateCentroid[3 * k], s.plateCentroid[3 * k + 1], s.plateCentroid[3 * k + 2]);
+            double l = FastMath.hypot(s.plateCentroid[3 * k], s.plateCentroid[3 * k + 1], s.plateCentroid[3 * k + 2]);
             if (l > 1e-9) {
                 s.plateCentroid[3 * k] = (float) (s.plateCentroid[3 * k] / l);
                 s.plateCentroid[3 * k + 1] = (float) (s.plateCentroid[3 * k + 1] / l);
@@ -1237,7 +1257,7 @@ public final class TectonicSim {
                 double mx = s.plateCentroid[ca] + s.plateCentroid[cb];
                 double my = s.plateCentroid[ca + 1] + s.plateCentroid[cb + 1];
                 double mz = s.plateCentroid[ca + 2] + s.plateCentroid[cb + 2];
-                double ml = hypot3(mx, my, mz);
+                double ml = FastMath.hypot(mx, my, mz);
                 if (ml < 1e-6) continue;
                 mx /= ml;
                 my /= ml;
@@ -1250,7 +1270,7 @@ public final class TectonicSim {
                 sx -= dot * mx;
                 sy -= dot * my;
                 sz -= dot * mz;
-                double sl = hypot3(sx, sy, sz);
+                double sl = FastMath.hypot(sx, sy, sz);
                 if (sl < 1e-6) continue;
                 sx /= sl;
                 sy /= sl;
@@ -1280,7 +1300,12 @@ public final class TectonicSim {
         }
     }
 
-    /** Label plate boundaries and how far each cell is from one. */
+    /**
+     * Label plate boundaries and how far each cell is from one. For each boundary cell,
+     * compare adjacent plate velocities to classify it as divergent (separating), convergent
+     * (colliding), or transform. Record which side subducts  in <code>bSub</code> and
+     * how fast in <code>bRate</code>.
+     **/
     private void classifyBoundaries() {
         int W = s.W, H = s.H, N = s.N;
         Arrays.fill(s.bType, 0);
@@ -1314,11 +1339,11 @@ public final class TectonicSim {
                         plateVelocity(s.plates.get(me), i, v0);
                         plateVelocity(s.plates.get(other), j, v1);
                         double rvx = v1[0] - v0[0], rvy = v1[1] - v0[1], rvz = v1[2] - v0[2];
-                        double relMag = hypot3(rvx, rvy, rvz);
+                        double relMag = FastMath.hypot(rvx, rvy, rvz);
                         double sx = s.dir[3 * j] - s.dir[3 * i];
                         double sy = s.dir[3 * j + 1] - s.dir[3 * i + 1];
                         double sz = s.dir[3 * j + 2] - s.dir[3 * i + 2];
-                        double sl = hypot3(sx, sy, sz);
+                        double sl = FastMath.hypot(sx, sy, sz);
                         if (sl == 0) sl = 1;
                         double closing = (rvx * sx + rvy * sy + rvz * sz) / sl;
 

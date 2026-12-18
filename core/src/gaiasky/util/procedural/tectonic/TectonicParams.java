@@ -27,29 +27,53 @@ public final class TectonicParams {
     /** A typical plate speed, rad/Myr. */
     public static final double REF_RATE = 0.35 * FastMath.PI / 180.0;
 
+    /** Seed string of the planet; every random draw derives from it. */
     public String seed = "terra-1";
+    /** Width of the simulation grid in cells; the height is half of it. */
     public int resolution = 512;
+    /** Sea level in metres, the height that separates ocean from land. */
     public float seaLevel = 0f;
+    /** Amount of fractal detail, in percent. */
     public float detail = 55f;
+    /** Number of tectonic plates. */
     public int plateCount = 11;
+    /** Share of the surface that starts as continental crust, in percent. */
     public float continental = 32f;
+    /** Global plate speed, in percent. */
     public float plateSpeed = 50f;
+    /** Mantle drive on the plates (how much their Euler poles wander), in percent. */
     public float plateDrift = 45f;
+    /** Suture weakening and plate break-up, in percent. */
     public float breakup = 50f;
+    /** Mountain building (uplift) strength, in percent. */
     public float uplift = 50f;
+    /** Volcanism: arcs, hotspot chains and their height, in percent. */
     public float volcanism = 50f;
+    /** Number of mantle hotspots (fixed plumes the plates slide over). */
     public int hotspots = 4;
+    /** Tectonic span in Myr, run before the climate phase starts. */
     public float tectonicSpan = 220f;
+    /** Global temperature offset, in degrees Celsius. */
     public float tempOffset = 0f;
+    /** Moisture, in percent. */
     public float moisture = 55f;
+    /** Wind strength, in percent. */
     public float windStrength = 100f;
+    /** Ocean current strength, in percent. */
     public float currentStrength = 100f;
+    /** Erosion strength (hillslope, thermal and fluvial), in percent. */
     public float erosion = 50f;
+    /** Sediment deposition, in percent. */
     public float deposition = 50f;
+    /** River density: which drainage reaches are drawn as rivers, in percent. */
     public float riverDensity = 50f;
+    /** Playback speed factor, for interactive stepping. */
     public float simSpeed = 8f;
+    /** Scale factor applied to exported textures. */
     public float exportScale = 2f;
+    /** Refinement factor of the output grid over the simulation grid; 1 disables refinement. */
     public float outputScale = 2f;
+    /** Vertical exaggeration of the exported elevation, in percent. */
     public float heightScale = 55f;
 
     /** Number of tectonic steps the reference runs before switching to climate. */
