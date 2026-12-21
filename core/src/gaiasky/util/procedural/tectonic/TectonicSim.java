@@ -475,7 +475,7 @@ public final class TectonicSim {
         double upliftK = p.uplift / 50.0;
         double volcK = p.volcanism / 50.0;
         double detK = 0.35 + p.detail / 100.0;
-        double eroK = p.erosion / 50.0;
+        double eroK = p.enableErosion ? p.erosion / 50.0 : 0;
         int step = s.stepCount;
 
         // Evolve plate motion.

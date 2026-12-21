@@ -137,6 +137,17 @@ public final class TectonicBake {
 
         @Parameter(names = {"--temp-offset"}, description = "Global temperature offset, in degrees Celsius.", order = 27)
         public float tempOffset = 0f;
+
+        // Phase switches.
+
+        @Parameter(names = {"--no-climate"}, description = "Skip the climate phase (temperature, wind, precipitation, moisture).", order = 28)
+        public boolean noClimate;
+
+        @Parameter(names = {"--no-hydrology"}, description = "Skip the hydrology phase (drainage, lakes, rivers, discharge).", order = 29)
+        public boolean noHydrology;
+
+        @Parameter(names = {"--no-erosion"}, description = "Skip erosion (hillslope, thermal and fluvial), in the tectonic steps and after them.", order = 30)
+        public boolean noErosion;
     }
 
     public static void main(String[] args) throws IOException {
@@ -176,6 +187,9 @@ public final class TectonicBake {
         p.windStrength = cli.wind;
         p.currentStrength = cli.currents;
         p.tempOffset = cli.tempOffset;
+        p.enableClimate = !cli.noClimate;
+        p.enableHydrology = !cli.noHydrology;
+        p.enableErosion = !cli.noErosion;
 
         int steps = cli.steps;
         int scale = FastMath.max(1, cli.scale);
@@ -205,7 +219,8 @@ public final class TectonicBake {
         long t1 = System.nanoTime();
         TectonicPipeline.climate(pl);
         double tClim = (System.nanoTime() - t1) * 1e-9;
-        System.out.printf(Locale.ROOT, "climate    %.1f s%n", tClim);
+        System.out.printf(Locale.ROOT, "climate    %.1f s%s%n", tClim,
+                pl.params.enableClimate ? "" : " (skipped)");
         if (dump != null) {
             dumpFloats(dump + "_temp.f32", pl.temp);
             dumpFloats(dump + "_precip.f32", pl.precip);

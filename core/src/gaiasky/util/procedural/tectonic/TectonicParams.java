@@ -78,6 +78,12 @@ public final class TectonicParams {
     public float outputScale = 2f;
     /** Vertical exaggeration of the exported elevation, in percent. */
     public float heightScale = 55f;
+    /** Run the climate phase (temperature, wind, precipitation, moisture). */
+    public boolean enableClimate = true;
+    /** Run the hydrology phase (drainage, lakes, rivers, discharge). */
+    public boolean enableHydrology = true;
+    /** Run erosion, both in the tectonic steps and in the fluvial passes. */
+    public boolean enableErosion = true;
 
     /** Sets a textual seed; the numeric seed is its hash. */
     public void setSeed(String seed) {
@@ -131,6 +137,9 @@ public final class TectonicParams {
         p.exportScale = exportScale;
         p.outputScale = outputScale;
         p.heightScale = heightScale;
+        p.enableClimate = enableClimate;
+        p.enableHydrology = enableHydrology;
+        p.enableErosion = enableErosion;
         return p;
     }
 }

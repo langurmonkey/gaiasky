@@ -29,13 +29,19 @@ public final class TectonicPipeline {
 
     /** The climate pipeline on the coarse planet, as {@code CLIMATE_STAGES}. */
     public static void climate(PlanetState pl) {
-        ClimateSim c = new ClimateSim(pl);
-        HydrologySim h = new HydrologySim(pl);
-        c.runAll();
-        h.computeHydrology(true);
-        h.computeHydrology(true);
-        c.computeMoisture(30);
-        h.computeHydrology(false);
+        TectonicParams p = pl.params;
+        ClimateSim c = null;
+        if (p.enableClimate) {
+            c = new ClimateSim(pl);
+            c.runAll();
+        }
+        if (p.enableHydrology) {
+            HydrologySim h = new HydrologySim(pl);
+            h.computeHydrology(p.enableErosion);
+            h.computeHydrology(p.enableErosion);
+            if (c != null) c.computeMoisture(30);
+            h.computeHydrology(false);
+        }
         Biomes.classifyBiomes(pl);
     }
 
@@ -50,13 +56,19 @@ public final class TectonicPipeline {
             return pl;
         }
         PlanetState hi = TectonicRefine.refinePlanet(pl, pl.W * scale);
-        hi.stage = "climate";
-        ClimateSim c = new ClimateSim(hi);
-        HydrologySim h = new HydrologySim(hi);
-        c.computeMoisture(34);
-        for (int k = 0; k < 8; k++) h.computeHydrology(true);
-        c.computeMoisture(22);
-        h.computeHydrology(true);
+        TectonicParams p = pl.params;
+        ClimateSim c = null;
+        if (p.enableClimate) {
+            hi.stage = "climate";
+            c = new ClimateSim(hi);
+            c.computeMoisture(34);
+        }
+        if (p.enableHydrology) {
+            HydrologySim h = new HydrologySim(hi);
+            for (int k = 0; k < 8; k++) h.computeHydrology(p.enableErosion);
+            if (c != null) c.computeMoisture(22);
+            h.computeHydrology(p.enableErosion);
+        }
         Biomes.classifyBiomes(hi);
         hi.stage = "complete";
         return hi;
