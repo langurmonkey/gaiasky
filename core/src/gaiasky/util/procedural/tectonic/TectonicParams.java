@@ -29,6 +29,9 @@ public final class TectonicParams {
 
     /** Seed string of the planet; every random draw derives from it. */
     public String seed = "terra-1";
+    /** Explicit numeric seed; when set, it is used as-is instead of hashing {@link #seed}. */
+    private long seedNum;
+    private boolean seedNumSet;
     /** Width of the simulation grid in cells; the height is half of it. */
     public int resolution = 512;
     /** Sea level in metres, the height that separates ocean from land. */
@@ -76,6 +79,24 @@ public final class TectonicParams {
     /** Vertical exaggeration of the exported elevation, in percent. */
     public float heightScale = 55f;
 
+    /** Sets a textual seed; the numeric seed is its hash. */
+    public void setSeed(String seed) {
+        this.seed = seed;
+        this.seedNumSet = false;
+    }
+
+    /** Sets a raw numeric seed, used as-is (no hashing); the string seed becomes its decimal form. */
+    public void setSeed(long seed) {
+        this.seed = Long.toString(seed);
+        this.seedNum = seed;
+        this.seedNumSet = true;
+    }
+
+    /** Numeric seed used by the simulation. */
+    public int seedNum() {
+        return seedNumSet ? (int) seedNum : TectonicRng.hashString(seed);
+    }
+
     /** Number of tectonic steps the reference runs before switching to climate. */
     public int tectonicSteps() {
         return (int) FastMath.floor(tectonicSpan / DT_MYR);
@@ -85,6 +106,8 @@ public final class TectonicParams {
     public TectonicParams copyWithResolution(int newResolution) {
         TectonicParams p = new TectonicParams();
         p.seed = seed;
+        p.seedNum = seedNum;
+        p.seedNumSet = seedNumSet;
         p.resolution = newResolution;
         p.seaLevel = seaLevel;
         p.detail = detail;

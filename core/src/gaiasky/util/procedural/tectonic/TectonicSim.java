@@ -196,7 +196,7 @@ public final class TectonicSim {
     public void generate() {
         TectonicParams p = s.params;
         int W = s.W, H = s.H, N = s.N;
-        int seedNum = TectonicRng.hashString(p.seed);
+        int seedNum = p.seedNum();
         s.seedNum = seedNum;
         TectonicRng.StreamJava rng = new TectonicRng.StreamJava(seedNum);
         s.rng = rng;
