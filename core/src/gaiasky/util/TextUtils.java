@@ -960,6 +960,19 @@ public class TextUtils {
         return (int) seed;
     }
 
+    /**
+     * 64-bit FNV-1a hash of the given string, for turning textual seeds into numeric seeds.
+     * Deterministic and non-negative.
+     */
+    public static long hashSeed(String str) {
+        long h = 0xcbf29ce484222325L;
+        for (int i = 0; i < str.length(); i++) {
+            h ^= str.charAt(i);
+            h *= 0x100000001b3L;
+        }
+        return h & 0x7fffffffffffffffL;
+    }
+
     public static int hashMurmur(String str) {
         return hashMurmur(str.toCharArray(), 1);
     }

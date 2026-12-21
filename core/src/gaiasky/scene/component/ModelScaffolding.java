@@ -11,6 +11,7 @@ import com.badlogic.ashley.core.Component;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.math.Matrix4;
 import gaiasky.render.ShadowMapImpl;
+import gaiasky.util.TextUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -104,6 +105,10 @@ public class ModelScaffolding implements Component {
 
     public void setSeed(Long seed) {
         this.seed = Collections.singletonList(seed);
+    }
+
+    public void setSeed(String seed) {
+        this.seed = Collections.singletonList(TextUtils.hashSeed(seed));
     }
 
     public void setSeed(int[] seed) {

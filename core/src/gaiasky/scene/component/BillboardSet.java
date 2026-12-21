@@ -12,6 +12,7 @@ import com.badlogic.ashley.core.Entity;
 import com.badlogic.gdx.graphics.TextureArray;
 import gaiasky.scene.record.BillboardDataset;
 import gaiasky.scene.record.GalaxyGenerator.GalaxyMorphology;
+import gaiasky.util.TextUtils;
 import gaiasky.util.math.MathUtilsDouble;
 import gaiasky.util.tree.LoadStatus;
 import net.jafama.FastMath;
@@ -72,6 +73,10 @@ public class BillboardSet implements Component, IDisposable {
 
     public void setSeed(Long seed) {
         this.seed = FastMath.abs(MathUtilsDouble.clamp(seed, 0L, 999999L));
+    }
+
+    public void setSeed(String seed) {
+        this.seed = TextUtils.hashSeed(seed) % 1000000L;
     }
 
     public boolean hasSeed() {
