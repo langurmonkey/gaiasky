@@ -34,7 +34,7 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
     protected Vector3 aux1, aux2, aux3, dirEffective, upEffective, dirBackup, upBackup, dirUpCrs;
     protected StretchViewport stretchViewport;
     // Frame buffers for each side of the cubemap
-    protected Map<Integer, FrameBuffer> frameBufferCubeMap;
+    protected Map<Long, FrameBuffer> frameBufferCubeMap;
     // Backup of fov value
     protected float fovBackup;
     // Frame buffers
@@ -205,8 +205,9 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
         }
     }
 
-    protected int getKey(int w, int h, int extra) {
-        return w * 100 + h * 10 + extra;
+    protected long getKey(int w, int h, int extra) {
+        // Bit-packed: w and h up to 2^24 - 1, extra in [0, 255]. No collisions in that range.
+        return ((long) w << 40) | ((long) h << 16) | (extra & 0xFF);
     }
 
     protected FrameBuffer getFrameBuffer(int w, int h) {
@@ -214,7 +215,7 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
     }
 
     protected FrameBuffer getFrameBuffer(int w, int h, int extra) {
-        int key = getKey(w, h, extra);
+        long key = getKey(w, h, extra);
         if (!frameBufferCubeMap.containsKey(key)) {
             frameBufferCubeMap.put(key, new FrameBuffer(Format.RGB888, w, h, true));
         }

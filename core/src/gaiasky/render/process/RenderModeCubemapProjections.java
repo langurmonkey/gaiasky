@@ -147,8 +147,8 @@ public class RenderModeCubemapProjections extends RenderModeCubemap implements I
 
     @Override
     public void dispose() {
-        Set<Integer> keySet = frameBufferCubeMap.keySet();
-        for (Integer key : keySet) {
+        Set<Long> keySet = frameBufferCubeMap.keySet();
+        for (Long key : keySet) {
             frameBufferCubeMap.get(key).dispose();
         }
     }
