@@ -71,12 +71,12 @@ uniform sampler2D u_svtCacheTexture;
     #define fetchHeight(texCoord) vec4(0.0)
 #endif // height
 
-#if defined(heightCubemapFlag) || defined(heightTextureFlag) || defined(svtIndirectionHeightTextureFlag)
 // Water level in heightmap space (everything at or below it is flat water).
 uniform float u_baseLevel;
 // Heightmap encoding: 0 = 8 bit in the red channel, 1 = 16 bit packed in RG.
 uniform float u_heightEncoding;
 
+#if defined(heightCubemapFlag) || defined(heightTextureFlag) || defined(svtIndirectionHeightTextureFlag)
 // Elevation in [0,1], decoded according to u_heightEncoding.
 float fetchElevation(vec2 texCoord) {
     vec4 h = fetchHeight(texCoord);
@@ -86,6 +86,10 @@ float fetchElevation(vec2 texCoord) {
 // Elevation above the water line, normalised to [0,1] (water is 0).
 float fetchHeightAboveWater(vec2 texCoord) {
     return elevationAboveWater(fetchElevation(texCoord), u_baseLevel);
+}
+#else
+float fetchHeightAboveWater(vec2 texCoord) {
+    return 0.0;
 }
 #endif // heightCubemap/texture/SVT
 

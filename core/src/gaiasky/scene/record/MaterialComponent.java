@@ -1154,6 +1154,16 @@ public final class MaterialComponent extends NamedComponent implements IObserver
         setHeightScaleM(heightMapTopM);
     }
 
+    /** Water level in heightmap space, in [0,1]. **/
+    public void setBaseLevel(Double baseLevel) {
+        this.baseLevel = baseLevel.floatValue();
+    }
+
+    /** Heightmap encoding: 0 = 8 bit in R, 1 = 16 bit packed in RG. **/
+    public void setHeightEncoding(Double heightEncoding) {
+        this.heightEncoding = heightEncoding.floatValue();
+    }
+
     public void setColorIfTexture(Boolean colorIfTexture) {
         this.colorIfTexture = colorIfTexture;
     }
@@ -1857,6 +1867,8 @@ public final class MaterialComponent extends NamedComponent implements IObserver
         this.lutHueShift = other.lutHueShift;
         this.lutSaturation = other.lutSaturation;
         this.heightScale = other.heightScale;
+        this.baseLevel = other.baseLevel;
+        this.heightEncoding = other.heightEncoding;
         this.texture0 = other.texture0;
         this.texture1 = other.texture1;
         this.nc = new NoiseComponent();
@@ -2185,6 +2197,12 @@ public final class MaterialComponent extends NamedComponent implements IObserver
         }
         if (object.heightScale != DEFAULT_HEIGHT_SCALE) {
             this.heightScale = object.heightScale;
+        }
+        if (object.baseLevel != 0f) {
+            this.baseLevel = object.baseLevel;
+        }
+        if (object.heightEncoding != 0f) {
+            this.heightEncoding = object.heightEncoding;
         }
         // Regular textures.
         if (object.diffuse != null) {

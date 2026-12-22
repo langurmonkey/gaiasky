@@ -117,9 +117,9 @@ out vec3 o_position;
 #endif // atmosphereGround
 out vec3 o_normalTan;
 out vec3 o_fragPosition;
-// Raw elevation in [0,1] range (before scaling, after water clamping)
+// Raw elevation in [0,1] range (before scaling, water included)
 out float o_fragElevation;
-// Displaced height in world units (elevation * heightScale * elevationMultiplier)
+// Displaced height in world units (elevation above water * heightScale * elevationMultiplier)
 out float o_fragHeight;
 out float o_fragMoisture;
 out float o_fragTemperature;
@@ -254,8 +254,8 @@ void main(void) {
     float h_t, h_b;
     if (elevation >= u_baseLevel) {
         // Water stays flat: neighbour heights are clamped at the water line.
-        h_t = max(evaluateElevation(modelPos + tangent * eps, o_data.texCoords + vec2(eps, 0.0)), u_baseLevel);
-        h_b = max(evaluateElevation(modelPos + bitangent * eps, o_data.texCoords + vec2(0.0, eps)), u_baseLevel);
+        h_t = max(evaluateElevation(modelPos + tangent * eps), u_baseLevel);
+        h_b = max(evaluateElevation(modelPos + bitangent * eps), u_baseLevel);
     } else {
         h_t = elevation;
         h_b = elevation;

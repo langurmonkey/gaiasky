@@ -97,7 +97,9 @@ float cityMask(vec3 p, float elevation, float waterMask) {
     m = smoothstep(0.5, 0.85, m); // soft edge instead of a hard cut
 
     // Don't build underwater or high in the mountains -- keep to a "habitable" elevation band.
-    float elevGate = waterMask * (1.0 - smoothstep(0.1, 0.2, elevation));
+    // Measured above the water line, since the raw elevation is no longer clamped to baseLevel.
+    float elevAbove = elevationAboveWater(elevation, u_baseLevel);
+    float elevGate = waterMask * (1.0 - smoothstep(0.1, 0.2, elevAbove));
 
     return m * elevGate;
 }

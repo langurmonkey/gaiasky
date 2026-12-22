@@ -749,6 +749,8 @@ public class ProceduralPlanetWindow extends GenericDialog implements IObserver {
         material.addChild("LUTHueShift", new JsonValue((double) mtc.lutHueShift));
         material.addChild("LUTSaturation", new JsonValue((double) mtc.lutSaturation));
         material.addChild("heightScale", new JsonValue((double) (mtc.heightScale * Constants.U_TO_KM)));
+        material.addChild("baseLevel", new JsonValue((double) mtc.baseLevel));
+        material.addChild("heightEncoding", new JsonValue((double) mtc.heightEncoding));
         material.addChild("noise", noiseToJson(mtc.nc, true));
 
         var top = new JsonValue(ValueType.object);
