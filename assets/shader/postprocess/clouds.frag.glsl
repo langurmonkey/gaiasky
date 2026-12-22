@@ -71,7 +71,8 @@ void main() {
     float theta = xy.x * thetaStep;
     vec3 p = sphericalToCartesian(phi, theta);
 
-    float clouds = computeElevation(p, u_baseLevel).x;
+    // Clouds keep the water-clamped elevation path.
+    float clouds = computeElevationClamped(p, u_baseLevel).x;
 
     // Only one channel for clouds.
     fragColor = vec4((vec3(clouds) * u_color.rgb) * u_color.a, 1.0);

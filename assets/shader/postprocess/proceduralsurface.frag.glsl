@@ -62,6 +62,7 @@ layout (location = 4) out vec4 fragNormal;
 #endif // normalMapFlag
 
 #include <shader/lib/colors.glsl>
+#include <shader/lib/elevation.glsl>
 #include <shader/lib/luma.glsl>
 
 #include <shader/lib/procgen/procgen.glsl>
@@ -74,7 +75,9 @@ layout (location = 4) out vec4 fragNormal;
 //#define centralDiffsFlag
 
 vec3 diffuseLUT(float elevation, float moisture, float temperature, float baseLevel) {
-    vec4 rgba = texture(u_texture1, vec3(moisture, 1.0 - elevation, temperature));
+    // The LUT has a fixed layout: water in the bottom WATER_FRAC, land above.
+    float lutElev = lutElevation(elevation, baseLevel);
+    vec4 rgba = texture(u_texture1, vec3(moisture, 1.0 - lutElev, temperature));
 
     // Rotate hue, apply saturation.
     vec3 hsv = rgb2hsv(rgba.rgb);
@@ -114,31 +117,30 @@ void main() {
     ///
     /// BIOME GEN (elevation, moisture, temperature)
     ///
-    fragBiome = vec4(0.0, 0.0, 0.0, 1.0);
-
-    // Elevation (channel 1)
+    // Elevation: full range, water below baseLevel (bathymetry).
     vec2 elv = computeElevation(p, u_baseLevel);
     float elevation = elv.x;
-    baseLevel = elv.y;
     float waterMask = step(baseLevel + EPSILON, elevation);
-    fragBiome.r = elevation;
 
-    // Moisture (channel 2)
+    /// Moisture (channel 2)
     float moisture = 0.0;
     if (u_channels >= 2) {
         moisture = clamp(noise(p, SIMPLEX, 0.5, 2.0, 2.0, false, false, vec3(1.0), 2, u_seed + 0.023) + 0.4, 0.0, 1.0);
-        fragBiome.g = moisture;
     }
 
-    // Temperature (channel 3)
+    /// Temperature (channel 3)
     float temperature = 0.5;
     if (u_channels >= 3) {
         float latitudeFactor = 1.0 - abs(phi) / (gln_PI * 0.5); // 1 at equator, 0 at poles
         latitudeFactor = smoothstep(0.1, 0.6, latitudeFactor);
         float noiseTemperature = noise(p, SIMPLEX, 0.6, 2.0, 2.0, false, false, vec3(1.0), 2, u_seed + 0.4325);
         temperature = mix(noiseTemperature, latitudeFactor, u_latitudeInfluence);
-        fragBiome.b = temperature;
     }
+
+    // The heightmap is the biome texture: elevation packed as 16 bit in RG
+    // (R = high byte, G = low byte), moisture in B and temperature in A.
+    vec2 elevRG = encodeElevation(elevation);
+    fragBiome = vec4(elevRG, moisture, temperature);
 
     ///
     /// TEXTURE GEN (diffuse, specular, normal, emission)

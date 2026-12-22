@@ -22,10 +22,17 @@ import gaiasky.util.SysUtils;
 public final class HeightDataPixmap implements IHeightData {
 
     private final Pixmap heightPixmap;
+    /** 16 bit elevation packed in the red (high) and green (low) channels. **/
+    private final boolean rg16;
     private GridModel model;
 
     public HeightDataPixmap(Pixmap heightPixmap, Runnable finished) {
+        this(heightPixmap, false, finished);
+    }
+
+    public HeightDataPixmap(Pixmap heightPixmap, boolean rg16, Runnable finished) {
         this.heightPixmap = heightPixmap;
+        this.rg16 = rg16;
 
         if (finished != null) {
             GaiaSky.postRunnable(finished);
@@ -38,6 +45,11 @@ public final class HeightDataPixmap implements IHeightData {
     }
 
     public HeightDataPixmap(Texture texture, Runnable finished) {
+        this(texture, false, finished);
+    }
+
+    public HeightDataPixmap(Texture texture, boolean rg16, Runnable finished) {
+        this.rg16 = rg16;
         if (texture != null && texture.getTextureData() instanceof PixmapTextureData) {
             // Directly get pixmap texture data.
             heightPixmap = texture.getTextureData().consumePixmap();
@@ -77,7 +89,9 @@ public final class HeightDataPixmap implements IHeightData {
             @Override
             public double getValue(int x, int y) {
                 assert heightPixmap != null;
-                return color.set(heightPixmap.getPixel(x, y)).r;
+                color.set(heightPixmap.getPixel(x, y));
+                // 16 bit elevation packed as red (high byte) and green (low byte).
+                return rg16 ? (color.r * 256.0 + color.g) / 257.0 : color.r;
             }
         };
     }

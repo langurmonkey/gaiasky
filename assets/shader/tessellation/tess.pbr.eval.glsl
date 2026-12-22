@@ -5,6 +5,7 @@ layout (triangles) in;
 #define tessellationEvaluationShader
 
 // GEOMETRY (QUATERNIONS)
+#include <shader/lib/elevation.glsl>
 #if defined(relativisticEffects)
 #include <shader/lib/geometry.glsl>
 #endif
@@ -69,6 +70,24 @@ uniform sampler2D u_svtCacheTexture;
 #else
     #define fetchHeight(texCoord) vec4(0.0)
 #endif // height
+
+#if defined(heightCubemapFlag) || defined(heightTextureFlag) || defined(svtIndirectionHeightTextureFlag)
+// Water level in heightmap space (everything at or below it is flat water).
+uniform float u_baseLevel;
+// Heightmap encoding: 0 = 8 bit in the red channel, 1 = 16 bit packed in RG.
+uniform float u_heightEncoding;
+
+// Elevation in [0,1], decoded according to u_heightEncoding.
+float fetchElevation(vec2 texCoord) {
+    vec4 h = fetchHeight(texCoord);
+    return u_heightEncoding > 0.5 ? decodeElevation(h.rg) : h.r;
+}
+
+// Elevation above the water line, normalised to [0,1] (water is 0).
+float fetchHeightAboveWater(vec2 texCoord) {
+    return elevationAboveWater(fetchElevation(texCoord), u_baseLevel);
+}
+#endif // heightCubemap/texture/SVT
 
 ////////////////////////////////////////////////////////////////////////////////////
 //////////RELATIVISTIC EFFECTS - VERTEX
@@ -150,10 +169,11 @@ out float o_fragHeight;
             // Generated height using perlin noise
             dp = vec2(3.0e-4);
         }
-        h.x = fetchHeight(vec2(p.x - dp.x, p.y)).r;
-        h.y = fetchHeight(vec2(p.x + dp.x, p.y)).r;
-        h.z = fetchHeight(vec2(p.x, p.y - dp.y)).r;
-        h.w = fetchHeight(vec2(p.x, p.y + dp.y)).r;
+        // Heights are clamped at the water line, so water stays flat.
+        h.x = fetchHeightAboveWater(vec2(p.x - dp.x, p.y));
+        h.y = fetchHeightAboveWater(vec2(p.x + dp.x, p.y));
+        h.z = fetchHeightAboveWater(vec2(p.x, p.y - dp.y));
+        h.w = fetchHeightAboveWater(vec2(p.x, p.y + dp.y));
         vec3 va = normalize(vec3(size.xy, -h.x + h.y));
         vec3 vb = normalize(vec3(size.yx, -h.z + h.w));
         vec3 n = cross(va, vb);
@@ -178,7 +198,7 @@ void main(void){
     o_data.normal = normalize(u * l_data[0].normal + v * l_data[1].normal + w * l_data[2].normal);
 
     // Use height texture to move vertex along normal.
-    float h = fetchHeight(o_data.texCoords).r;
+    float h = fetchHeightAboveWater(o_data.texCoords);
     o_fragHeight = h * u_heightScale * u_elevationMultiplier;
     vec3 dh = o_data.normal * o_fragHeight;
     pos += vec4(dh, 0.0);

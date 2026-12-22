@@ -11,6 +11,7 @@ layout (triangles) in;
 
 // NOISE
 #include <shader/lib/luma.glsl>
+#include <shader/lib/elevation.glsl>
 #include <shader/lib/noise/common.glsl>
 #include <shader/lib/noise/simplex.glsl>
 #include <shader/lib/noise/perlin.glsl>
@@ -191,10 +192,7 @@ float evaluateElevation(vec3 point) {
                             vec2(0.0, 1.0),
                             u_elevationSeed
     );
-    // Clamp water level: everything at or below u_waterLevel becomes flat water
-    if (elevation <= u_baseLevel) {
-        elevation = u_baseLevel;
-    }
+    // Full range kept: anything at or below u_baseLevel is bathymetry.
     return elevation;
 }
 
@@ -241,15 +239,11 @@ void main(void) {
         elevation = evaluateElevation(modelPos);
     #endif // hightTextureFlag
 
-    if (elevation >= u_baseLevel) {
-        // Terrain
-        o_fragElevation = elevation;
-    } else {
-        // Water
-        elevation = u_baseLevel;
-        o_fragElevation = elevation;
-    }
-    o_fragHeight = elevation * u_heightScale * u_elevationMultiplier;
+    // Elevation is kept whole (bathymetry included) for the fragment shader,
+    // but only what is above the water line displaces the vertex.
+    o_fragElevation = elevation;
+    float aboveWater = elevationAboveWater(elevation, u_baseLevel);
+    o_fragHeight = aboveWater * u_heightScale * u_elevationMultiplier;
 
     // Compute surface normal from noise displacement gradient
     float eps = 0.001;
@@ -259,13 +253,15 @@ void main(void) {
     vec3 bitangent = cross(sphereNormal, tangent);
     float h_t, h_b;
     if (elevation >= u_baseLevel) {
-        h_t = evaluateElevation(modelPos + tangent * eps, o_data.texCoords + vec2(eps, 0.0));
-        h_b = evaluateElevation(modelPos + bitangent * eps, o_data.texCoords + vec2(0.0, eps));
+        // Water stays flat: neighbour heights are clamped at the water line.
+        h_t = max(evaluateElevation(modelPos + tangent * eps, o_data.texCoords + vec2(eps, 0.0)), u_baseLevel);
+        h_b = max(evaluateElevation(modelPos + bitangent * eps, o_data.texCoords + vec2(0.0, eps)), u_baseLevel);
     } else {
         h_t = elevation;
         h_b = elevation;
     }
-    float scale = u_heightScale * u_elevationMultiplier;
+    // Same normalisation the displacement uses (elevationAboveWater).
+    float scale = u_heightScale * u_elevationMultiplier / max(1.0 - u_baseLevel, 0.001);
     float dhdu = (h_t - elevation) / eps * scale;
     float dhdv = (h_b - elevation) / eps * scale;
     vec3 displacedNormal = normalize(sphereNormal - tangent * dhdu - bitangent * dhdv);

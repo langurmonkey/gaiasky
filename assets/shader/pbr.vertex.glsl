@@ -97,6 +97,7 @@ uniform float u_vrScale;
 // Use this slot for VROffset
 uniform vec3 u_vrOffset = vec3(0.0);
 
+#include <shader/lib/elevation.glsl>
 #include <shader/lib/shadowmap.vert.glsl>
 
 #include <shader/lib/atmscattering.vert.glsl>
@@ -162,6 +163,10 @@ uniform sampler2D u_svtIndirectionHeightTexture;
 uniform float u_heightScale;
 uniform float u_elevationMultiplier;
 uniform vec2 u_heightSize;
+// Water level in heightmap space (everything at or below it is flat water).
+uniform float u_baseLevel;
+// Heightmap encoding: 0 = 8 bit in the red channel, 1 = 16 bit packed in RG.
+uniform float u_heightEncoding;
 #define fetchHeightSize() vec2(1.0 / u_heightSize.x, 1.0 / u_heightSize.y)
 #else
 #define fetchHeightSize() vec2(0.0)
@@ -179,6 +184,19 @@ uniform vec2 u_heightSize;
 #else
 #define fetchHeight(texCoord) vec4(0.0)
 #endif // height
+
+#ifdef heightFlag
+// Elevation in [0,1], decoded according to u_heightEncoding.
+float fetchElevation(vec2 texCoord) {
+    vec4 h = fetchHeight(texCoord);
+    return u_heightEncoding > 0.5 ? decodeElevation(h.rg) : h.r;
+}
+
+// Elevation above the water line, normalised to [0,1] (water is 0).
+float fetchHeightAboveWater(vec2 texCoord) {
+    return elevationAboveWater(fetchElevation(texCoord), u_baseLevel);
+}
+#endif // heightFlag
 
 // NORMAL
 #ifdef normalTextureFlag
@@ -290,10 +308,11 @@ vec3 calcNormal(vec2 p, vec2 dp) {
         // Generated height using perlin noise
         dp = vec2(3.0e-4);
     }
-    h.x = fetchHeight(vec2(p.x - dp.x, p.y)).r;
-    h.y = fetchHeight(vec2(p.x + dp.x, p.y)).r;
-    h.z = fetchHeight(vec2(p.x, p.y - dp.y)).r;
-    h.w = fetchHeight(vec2(p.x, p.y + dp.y)).r;
+    // Heights are clamped at the water line, so water stays flat.
+    h.x = fetchHeightAboveWater(vec2(p.x - dp.x, p.y));
+    h.y = fetchHeightAboveWater(vec2(p.x + dp.x, p.y));
+    h.z = fetchHeightAboveWater(vec2(p.x, p.y - dp.y));
+    h.w = fetchHeightAboveWater(vec2(p.x, p.y + dp.y));
     vec3 va = normalize(vec3(size.xy, -h.x + h.y));
     vec3 vb = normalize(vec3(size.yx, -h.z + h.w));
     vec3 n = cross(va, vb);
@@ -327,7 +346,7 @@ void main() {
 
     #if defined(heightFlag)
     // Use height texture to move vertex along normal.
-    float h = fetchHeight(g_texCoord0).r;
+    float h = fetchHeightAboveWater(g_texCoord0);
     o_fragHeight = h * u_heightScale * u_elevationMultiplier;
     vec3 dh = g_normal * o_fragHeight;
     pos += vec4(dh, 0.0);

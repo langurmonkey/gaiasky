@@ -14,6 +14,8 @@ uniform samplerCube u_heightCubemap;
 #include <shader/lib/cubemap.glsl>
 #endif // cubemapFlag
 
+#include <shader/lib/elevation.glsl>
+
 // HEIGHT
 #ifdef heightCubemapFlag
     #define fetchHeight(texCoord) texture(u_heightCubemap, UVtoXYZ(texCoord))
@@ -47,6 +49,16 @@ uniform float u_heightScale;
 uniform float u_elevationMultiplier;
 uniform float u_heightNoiseSize;
 uniform vec2 u_heightSize;
+// Water level in heightmap space (everything at or below it is flat water).
+uniform float u_baseLevel;
+// Heightmap encoding: 0 = 8 bit in the red channel, 1 = 16 bit packed in RG.
+uniform float u_heightEncoding;
+
+// Elevation in [0,1], decoded according to u_heightEncoding.
+float fetchElevation(vec2 texCoord) {
+    vec4 h = fetchHeight(texCoord);
+    return u_heightEncoding > 0.5 ? decodeElevation(h.rg) : h.r;
+}
 
 // INPUT
 in vec2 l_texCoords[gl_MaxPatchVertices];
@@ -66,8 +78,8 @@ void main(void){
     // Normal to apply height
     o_normal = normalize(gl_TessCoord.x * l_normal[0] + gl_TessCoord.y * l_normal[1] + gl_TessCoord.z * l_normal[2]);
 
-    // Use height texture to move vertex along normal
-    float h = fetchHeight(o_texCoords).r;
+    // Use height texture to move vertex along normal, flat water below the water line.
+    float h = elevationAboveWater(fetchElevation(o_texCoords), u_baseLevel);
     vec3 dh = o_normal * h * u_heightScale * u_elevationMultiplier;
     pos += vec4(dh, 0.0);
 

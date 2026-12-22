@@ -96,6 +96,7 @@ layout(location = 1) out vec4 layerBuffer;
 #endif // ssrFlag
 
 #include <shader/lib/atmfog.glsl>
+#include <shader/lib/elevation.glsl>
 #include <shader/lib/logdepthbuff.glsl>
 #include <shader/lib/pbr.glsl>
 
@@ -114,8 +115,8 @@ void main() {
     vec4 diffuse;
     #ifdef TODOdiffuseTextureFlag
     // Sample LUT for diffuse color
-    // LUT: X = moisture, Y = 1 - elevation (so water is at bottom)
-    vec4 lut = texture(u_diffuseTexture, vec2(moisture, 1.0 - elevation));
+    // LUT: X = moisture, Y = 1 - LUT elevation (water in the bottom WATER_FRAC)
+    vec4 lut = texture(u_diffuseTexture, vec2(moisture, 1.0 - lutElevation(elevation, u_baseLevel)));
     diffuse = lut;
     #else
     if (elevation <= u_baseLevel + 0.0001) {

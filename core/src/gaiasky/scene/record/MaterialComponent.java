@@ -160,6 +160,10 @@ public final class MaterialComponent extends NamedComponent implements IObserver
      * Height scale in internal units. The mapping value of white in the height map (maximum height value in this body). Black is mapped to 0.
      */
     public Float heightScale = DEFAULT_HEIGHT_SCALE;
+    /** Water level in heightmap space, in [0,1]. Everything at or below it renders flat. **/
+    public float baseLevel = 0f;
+    /** Heightmap encoding: 0 = 8 bit in the red channel, 1 = 16 bit packed in RG. **/
+    public float heightEncoding = 0f;
     public Vector2 heightSize = new Vector2();
     public IHeightData heightData;
     public NoiseComponent nc;
@@ -739,6 +743,8 @@ public final class MaterialComponent extends NamedComponent implements IObserver
             heightSize.set(heightTex.getWidth(), heightTex.getHeight());
             material.set(new TextureAttribute(TextureAttribute.Height, heightTex));
             material.set(new FloatAttribute(FloatAttribute.HeightScale, heightScale));
+            material.set(new FloatAttribute(FloatAttribute.BaseLevel, baseLevel));
+            material.set(new FloatAttribute(FloatAttribute.HeightEncoding, heightEncoding));
             material.set(new FloatAttribute(FloatAttribute.ElevationMultiplier, (float) GaiaSky.settings().scene.renderer.elevation.multiplier));
             material.set(new Vector2Attribute(Vector2Attribute.HeightSize, heightSize));
             material.set(new FloatAttribute(FloatAttribute.TessQuality, (float) GaiaSky.settings().scene.renderer.elevation.quality));
@@ -880,7 +886,10 @@ public final class MaterialComponent extends NamedComponent implements IObserver
                             }
                             // Create texture, populate material
                             if (!GaiaSky.settings().scene.renderer.elevation.type.isNone()) {
-                                heightData = new HeightDataPixmap(heightT, null);
+                                // The generated heightmap is 16 bit RG, with the noise base level as water line.
+                                heightEncoding = 1f;
+                                baseLevel = nc.baseLevel;
+                                heightData = new HeightDataPixmap(heightT, true, null);
                                 heightTex = heightT;
                                 addHeightTex(heightTex);
                             }
@@ -969,7 +978,7 @@ public final class MaterialComponent extends NamedComponent implements IObserver
             heightInitialized.set(true);
             GaiaSky.instance.getExecutorService().execute(() -> {
                 // Construct RAM height map from texture
-                heightData = new HeightDataPixmap(tex, () -> addHeightTex(tex));
+                heightData = new HeightDataPixmap(tex, heightEncoding > 0.5f, () -> addHeightTex(tex));
             });
         }
     }
@@ -995,6 +1004,8 @@ public final class MaterialComponent extends NamedComponent implements IObserver
         heightData = null;
         material.remove(TextureAttribute.Height);
         material.remove(FloatAttribute.HeightScale);
+        material.remove(FloatAttribute.BaseLevel);
+        material.remove(FloatAttribute.HeightEncoding);
         material.remove(FloatAttribute.ElevationMultiplier);
         material.remove(Vector2Attribute.HeightSize);
         material.remove(FloatAttribute.HeightNoiseSize);

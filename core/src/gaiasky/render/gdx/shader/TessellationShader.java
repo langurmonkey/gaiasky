@@ -46,6 +46,7 @@ public class TessellationShader extends GroundShader {
     public final int u_moistureRidge;
 
     public final int u_baseLevel;
+    public final int u_heightEncoding;
 
     public TessellationShader(IntRenderable renderable, TessellationShaderProvider.Config config, String prefix, String vertexShader, String controlShader, String evaluationShader, String fragmentShader) {
         this(renderable, config, new TessellationShaderProgram(ShaderProgramProvider.getShaderCode(prefix, vertexShader), ShaderProgramProvider.getShaderCode(prefix, controlShader), ShaderProgramProvider.getShaderCode(prefix, evaluationShader), ShaderProgramProvider.getShaderCode(prefix, fragmentShader)));
@@ -77,6 +78,7 @@ public class TessellationShader extends GroundShader {
         u_moistureRidge = register(Inputs.moistureRidge, Setters.moistureRidge);
 
         u_baseLevel = register(Inputs.baseLevel, Setters.baseLevel);
+        u_heightEncoding = register(Inputs.heightEncoding, Setters.heightEncoding);
     }
 
     public TessellationShader(IntRenderable renderable, TessellationShaderProvider.Config config) {
@@ -133,6 +135,7 @@ public class TessellationShader extends GroundShader {
         public final static Uniform moistureRidge = new Uniform("u_moistureRidge", IntAttribute.MoistureRidge);
 
         public final static Uniform baseLevel = new Uniform("u_baseLevel", FloatAttribute.BaseLevel);
+        public final static Uniform heightEncoding = new Uniform("u_heightEncoding", FloatAttribute.HeightEncoding);
     }
 
     public static class Setters extends GroundShader.Setters {

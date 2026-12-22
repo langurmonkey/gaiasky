@@ -281,8 +281,9 @@ public final class TectonicBake {
 
         System.out.println(stats(hi, p));
         double[] range = TectonicRender.elevationRange(hi);
-        System.out.printf(Locale.ROOT, "heightmap greys map %.0f m (black) .. %.0f m (white)%n",
-                range[0], range[1]);
+        System.out.printf(Locale.ROOT,
+                "heightmap 16-bit RG maps %.0f m .. %.0f m, water level %.4f (fraction of range)%n",
+                range[0], range[1], TectonicRender.waterLine(hi));
         int k = 0;
         for (TectonicRender.Layer l : layers) {
             if (k++ < 3) {

@@ -377,8 +377,9 @@ public final class TectonicRender {
     }
 
     /**
-     * Greyscale heightmap, scaled to the elevation range actually present on this planet so
-     * the grey range is not wasted on headroom. The range is what the greys map back to.
+     * Heightmap: elevation normalised to the range present on this planet and packed as 16 bit
+     * in the red (high byte) and green (low byte) channels, matching the in-engine heightmap
+     * encoding. Blue is unused. The range is what the packed values map back to.
      */
     public static int[] heightmap(PlanetState pl) {
         double[] range = elevationRange(pl);
@@ -387,11 +388,19 @@ public final class TectonicRender {
         Par.range(pl.N, (i0, i1) -> {
             for (int i = i0; i < i1; i++) {
                 double t = (pl.elev[i] - range[0]) * inv;
-                double v = (t < 0 ? 0 : t > 1 ? 1 : t) * 255.0;
-                out[i] = pack(v, v, v);
+                t = t < 0 ? 0 : t > 1 ? 1 : t;
+                int v = (int) FastMath.round(t * 65535.0);
+                out[i] = pack(v >> 8, v & 0xFF, 0);
             }
         });
         return out;
+    }
+
+    /** Water level of this planet in the normalised [0,1] range of {@link #heightmap}. */
+    public static double waterLine(PlanetState pl) {
+        double[] range = elevationRange(pl);
+        double t = (pl.params.seaLevel - range[0]) / FastMath.max(1, range[1] - range[0]);
+        return t < 0 ? 0 : t > 1 ? 1 : t;
     }
 
     /** Plate map: one colour per plate, boundaries in bright orange, red and yellow. */

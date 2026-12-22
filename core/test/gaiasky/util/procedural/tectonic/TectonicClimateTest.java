@@ -250,11 +250,16 @@ public class TectonicClimateTest {
             Assert.assertTrue("layer " + layer + " is a flat colour", distinct > s.N / 10);
 
             if (layer == TectonicRender.Layer.heightmap) {
-                for (int v : rgb) {
-                    Assert.assertEquals("heightmap is grey: " + v,
-                            (v >> 16) & 0xFF, v & 0xFF);
-                    Assert.assertEquals("heightmap is grey: " + v,
-                            (v >> 8) & 0xFF, v & 0xFF);
+                // 16 bit elevation packed in RG (red = high byte, green = low byte), blue unused.
+                double[] range = TectonicRender.elevationRange(s);
+                double inv = 1 / Math.max(1, range[1] - range[0]);
+                for (int i = 0; i < rgb.length; i++) {
+                    int v = rgb[i];
+                    int packed = ((v >> 16) & 0xFF) * 256 + ((v >> 8) & 0xFF);
+                    double t = Math.max(0, Math.min(1, (s.elev[i] - range[0]) * inv));
+                    Assert.assertEquals("heightmap packs the elevation in RG: " + v,
+                            Math.round(t * 65535.0), packed, 1);
+                    Assert.assertEquals("heightmap blue is unused: " + v, 0, v & 0xFF);
                 }
             }
         }

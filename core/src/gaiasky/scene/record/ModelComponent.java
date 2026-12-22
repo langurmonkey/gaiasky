@@ -616,6 +616,7 @@ public final class ModelComponent extends NamedComponent implements Disposable, 
 
             setFloatAttribute(mat, FloatAttribute.ElevationMultiplier, (float) GaiaSky.settings().scene.renderer.elevation.multiplier);
             setFloatAttribute(mat, FloatAttribute.BaseLevel, nc.baseLevel);
+            setFloatAttribute(mat, FloatAttribute.HeightEncoding, mtc.heightEncoding);
             setFloatAttribute(mat, FloatAttribute.HeightScale, mtc.heightScale * 10.0f);
 
             setIntAttribute(mat, IntAttribute.NoiseType, nc.type.ordinal());

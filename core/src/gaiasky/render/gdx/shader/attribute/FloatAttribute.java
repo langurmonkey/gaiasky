@@ -101,6 +101,10 @@ public class FloatAttribute extends Attribute {
     public static final String BaseLevelAlias = "baseLevel";
     public static final int BaseLevel = register(BaseLevelAlias);
 
+    /** Heightmap encoding: 0 = 8 bit in the red channel, 1 = 16 bit packed in RG. **/
+    public static final String HeightEncodingAlias = "heightEncoding";
+    public static final int HeightEncoding = register(HeightEncodingAlias);
+
 
     public float value;
 

@@ -819,7 +819,9 @@ public class FocusView extends BaseView implements IFocus, IVisibilitySwitch {
                     double v = (sph.y * Nature.TO_DEG + 90.0) / 180.0;
                     // Get the height at the given UV position, and scale it properly.
                     double heightNormalized = mc.mtc.heightData.getNormalizedHeight(u, v);
-                    height = heightNormalized * mc.mtc.heightScale;
+                    // Everything at or below the water level counts as flat water.
+                    double baseLevel = mc.mtc.baseLevel;
+                    height = Math.max(heightNormalized - baseLevel, 0.0) / Math.max(1.0 - baseLevel, 0.001) * mc.mtc.heightScale;
 
                     // Debug by painting on diffuse texture at same position.
                     // var mat = mc.mtc.getMaterial();
