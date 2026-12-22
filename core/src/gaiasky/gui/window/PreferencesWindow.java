@@ -40,10 +40,12 @@ import gaiasky.gui.main.KeyBindings;
 import gaiasky.gui.main.KeyBindings.ProgramAction;
 import gaiasky.render.ElementsPath;
 import gaiasky.render.gdx.loader.WarpMeshReader;
+import gaiasky.render.process.CubemapResolution;
 import gaiasky.util.*;
 import gaiasky.util.Logger.Log;
 import gaiasky.util.Settings.*;
 import gaiasky.util.Settings.PostprocessSettings.AntialiasType;
+import gaiasky.util.Settings.ProgramSettings.ModeCubemapSettings.ResolutionMode;
 import gaiasky.util.color.ColorUtils;
 import gaiasky.util.datadesc.DatasetGroup;
 import gaiasky.util.datadesc.DatasetUtils;
@@ -78,6 +80,9 @@ import java.util.stream.IntStream;
  */
 public class PreferencesWindow extends GenericDialog implements IObserver {
     private static final Log logger = Logger.getLogger(PreferencesWindow.class);
+    /** Quality factors offered for the automatic cubemap side resolution. */
+    private static final float[] CUBEMAP_QUALITIES = {0.7f, 0.85f, 1f, 1.25f};
+    private static final String[] CUBEMAP_QUALITY_NAMES = {"0.7", "0.85", "1.0", "1.25"};
 
     private final Array<OwnLabel> labels;
 
@@ -166,6 +171,12 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
     private OwnSliderReset pgResolution;
     private OwnSliderReset cmResolution;
     private OwnSliderReset plResolution;
+    private OwnSelectBox<ComboBoxBean<ResolutionMode>> cmResolutionMode, plResolutionMode;
+    private OwnSelectBox<ComboBoxBean<Float>> cmResolutionQuality, plResolutionQuality;
+    private OwnLabel cmResolutionModeLabel, plResolutionModeLabel, cmQualityLabel, plQualityLabel, cmResolutionLabel, plResolutionLabel;
+    // Last automatic/manual state shown, and the manual value before switching to automatic.
+    private Boolean cubemapResolutionAuto;
+    private int cubemapManualResolution = -1;
     private OwnTextButton screenshotsLocation, frameOutputLocation, meshWarpFileLocation;
     private OwnTextField restPort, urlTap, urlSingleSource, urlSimbad, sesameUrl;
     /** Text area that holds the data mirrors, one per line. */
@@ -2588,10 +2599,51 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         cmInfo.setWidth(taWidth);
         cmInfo.clearListeners();
 
-        // Resolution
-        OwnLabel cmResolutionLabel = new OwnLabel(I18n.msg("gui.360.resolution"), skin);
+        // Resolution mode and quality choices, shared by the panorama and planetarium tabs
+        ComboBoxBean<ResolutionMode>[] resolutionModes = new ComboBoxBean[ResolutionMode.values().length];
+        resolutionModes[ResolutionMode.AUTO.ordinal()] = new ComboBoxBean<>(I18n.msg("gui.360.resolution.auto"), ResolutionMode.AUTO);
+        resolutionModes[ResolutionMode.MANUAL.ordinal()] = new ComboBoxBean<>(I18n.msg("gui.360.resolution.manual"), ResolutionMode.MANUAL);
+        ComboBoxBean<Float>[] resolutionQualities = new ComboBoxBean[CUBEMAP_QUALITIES.length];
+        for (int qi = 0; qi < CUBEMAP_QUALITIES.length; qi++) {
+            resolutionQualities[qi] = new ComboBoxBean<>(CUBEMAP_QUALITY_NAMES[qi], CUBEMAP_QUALITIES[qi]);
+        }
+
+        // Resolution: automatic (from the output resolution) or manual
+        cmResolutionModeLabel = new OwnLabel(I18n.msg("gui.360.resolution"), skin);
+        cmResolutionMode = new OwnSelectBox<>(skin);
+        cmResolutionMode.setItems(resolutionModes);
+        cmResolutionMode.setWidth(selectWidth);
+        cmResolutionMode.setSelected(resolutionModes[settings.program.modeCubemap.resolutionMode.ordinal()]);
+        cmResolutionMode.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                plResolutionMode.setSelected(cmResolutionMode.getSelected());
+                updateCubemapResolutionWidgets();
+                return true;
+            }
+            return false;
+        });
+        cmResolutionMode.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution.tooltip"), skin));
+
+        // Quality of the automatic resolution
+        cmQualityLabel = new OwnLabel(I18n.msg("gui.360.resolution.quality"), skin);
+        cmResolutionQuality = new OwnSelectBox<>(skin);
+        cmResolutionQuality.setItems(resolutionQualities);
+        cmResolutionQuality.setWidth(selectWidth);
+        cmResolutionQuality.setSelectedIndex(cubemapQualityIndex(settings.program.modeCubemap.faceResolutionQuality));
+        cmResolutionQuality.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                plResolutionQuality.setSelected(cmResolutionQuality.getSelected());
+                updateCubemapResolutionWidgets();
+                return true;
+            }
+            return false;
+        });
+        cmResolutionQuality.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution.quality.tooltip"), skin));
+
+        // Manual resolution, which also shows the computed one in automatic mode
+        cmResolutionLabel = new OwnLabel(I18n.msg("gui.360.resolution.manual.label"), skin);
         cmResolution = new OwnSliderReset("", Constants.MIN_CUBEMAP_RES, Constants.MAX_CUBEMAP_RES, Constants.SLIDER_STEP, 1500f, skin);
-        cmResolution.setTooltip(I18n.msg("gui.360.resolution"));
+        cmResolution.setTooltip(I18n.msg("gui.360.resolution.manual.label"));
         cmResolution.setWidth(sliderWidth);
         cmResolution.setValueLabelTransform((value) -> String.format("%d×%d", value.intValue(), value.intValue()));
         cmResolution.setValue(settings.program.modeCubemap.faceResolution);
@@ -2602,13 +2654,17 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
             }
             return false;
         });
-        cmResolution.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution"), skin));
+        cmResolution.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution.manual.label"), skin));
 
         // LABELS
-        labels.add(cmResolutionLabel);
+        labels.add(cmResolutionModeLabel, cmQualityLabel, cmResolutionLabel);
 
         // Add to table
         cubemap.add(cmInfo).colspan(2).left().padBottom(pad10).row();
+        cubemap.add(cmResolutionModeLabel).left().padRight(pad34).padBottom(pad10);
+        cubemap.add(cmResolutionMode).left().fillX().padBottom(pad10).row();
+        cubemap.add(cmQualityLabel).left().padRight(pad34).padBottom(pad10);
+        cubemap.add(cmResolutionQuality).left().fillX().padBottom(pad10).row();
         cubemap.add(cmResolutionLabel).left().padRight(pad34).padBottom(pad10);
         cubemap.add(cmResolution).left().fillX().padBottom(pad10).row();
 
@@ -2657,10 +2713,42 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         plInfo.setWidth(taWidth);
         plInfo.clearListeners();
 
-        // Resolution
-        var plResolutionLabel = new OwnLabel(I18n.msg("gui.360.resolution"), skin);
+        // Resolution: automatic or manual
+        plResolutionModeLabel = new OwnLabel(I18n.msg("gui.360.resolution"), skin);
+        plResolutionMode = new OwnSelectBox<>(skin);
+        plResolutionMode.setItems(resolutionModes);
+        plResolutionMode.setWidth(selectWidth);
+        plResolutionMode.setSelectedIndex(settings.program.modeCubemap.resolutionMode.ordinal());
+        plResolutionMode.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                cmResolutionMode.setSelected(plResolutionMode.getSelected());
+                updateCubemapResolutionWidgets();
+                return true;
+            }
+            return false;
+        });
+        plResolutionMode.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution.tooltip"), skin));
+
+        // Quality of the automatic resolution
+        plQualityLabel = new OwnLabel(I18n.msg("gui.360.resolution.quality"), skin);
+        plResolutionQuality = new OwnSelectBox<>(skin);
+        plResolutionQuality.setItems(resolutionQualities);
+        plResolutionQuality.setWidth(selectWidth);
+        plResolutionQuality.setSelectedIndex(cubemapQualityIndex(settings.program.modeCubemap.faceResolutionQuality));
+        plResolutionQuality.addListener(event -> {
+            if (event instanceof ChangeEvent) {
+                cmResolutionQuality.setSelected(plResolutionQuality.getSelected());
+                updateCubemapResolutionWidgets();
+                return true;
+            }
+            return false;
+        });
+        plResolutionQuality.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution.quality.tooltip"), skin));
+
+        // Manual resolution, which also shows the computed one in automatic mode
+        plResolutionLabel = new OwnLabel(I18n.msg("gui.360.resolution.manual.label"), skin);
         plResolution = new OwnSliderReset("", Constants.MIN_CUBEMAP_RES, Constants.MAX_CUBEMAP_RES, Constants.SLIDER_STEP, 1500f, skin);
-        plResolution.setTooltip(I18n.msg("gui.360.resolution"));
+        plResolution.setTooltip(I18n.msg("gui.360.resolution.manual.label"));
         plResolution.setWidth(sliderWidth);
         plResolution.setValueLabelTransform((value) -> String.format("%d×%d", value.intValue(), value.intValue()));
         plResolution.setValue(settings.program.modeCubemap.faceResolution);
@@ -2671,10 +2759,10 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
             }
             return false;
         });
-        plResolution.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution"), skin));
+        plResolution.addListener(new OwnTextTooltip(I18n.msg("gui.360.resolution.manual.label"), skin));
 
         // LABELS
-        labels.add(plResolutionLabel, plAngleLabel, plResolutionLabel);
+        labels.add(plResolutionModeLabel, plQualityLabel, plResolutionLabel, plAngleLabel);
 
         // Add to table
         planetarium.add(apertureLabel).left().padRight(pad34).padBottom(pad18 * 3f);
@@ -2682,8 +2770,15 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         planetarium.add(plAngleLabel).left().padRight(pad34).padBottom(pad18 * 3f);
         planetarium.add(plAngle).left().fillX().padBottom(pad18 * 3f).row();
         planetarium.add(plInfo).colspan(2).left().padBottom(pad10).row();
+        planetarium.add(plResolutionModeLabel).left().padRight(pad34).padBottom(pad10);
+        planetarium.add(plResolutionMode).left().fillX().padBottom(pad10).row();
+        planetarium.add(plQualityLabel).left().padRight(pad34).padBottom(pad10);
+        planetarium.add(plResolutionQuality).left().fillX().padBottom(pad10).row();
         planetarium.add(plResolutionLabel).left().padRight(pad34).padBottom(pad10);
         planetarium.add(plResolution).left().fillX().padBottom(pad10).row();
+
+        // Both tabs are built: show the widgets that apply to the selected mode
+        updateCubemapResolutionWidgets();
 
         // Spherical mirror
         OwnLabel titleSphericalMirror = new OwnLabel(I18n.msg("gui.planetarium.sphericalmirror"), skin, "header");
@@ -3803,6 +3898,48 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
 
     }
 
+    /** Index of the offered quality factor closest to the given one. */
+    private static int cubemapQualityIndex(float quality) {
+        int best = 0;
+        for (int i = 1; i < CUBEMAP_QUALITIES.length; i++) {
+            if (Math.abs(CUBEMAP_QUALITIES[i] - quality) < Math.abs(CUBEMAP_QUALITIES[best] - quality)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Updates the cubemap resolution widgets of both tabs: in automatic mode the manual slider is
+     * disabled and shows the resolution computed for the current output, and the quality selector
+     * is enabled; in manual mode it is the other way around.
+     */
+    private void updateCubemapResolutionWidgets() {
+        var cm = GaiaSky.settings().program.modeCubemap;
+        boolean auto = cmResolutionMode.getSelected().value == ResolutionMode.AUTO;
+        float quality = cmResolutionQuality.getSelected().value;
+        boolean wasAuto = cubemapResolutionAuto != null ? cubemapResolutionAuto : auto;
+        int resolution;
+        if (auto) {
+            if (!wasAuto) {
+                // Remember the manual value in case manual mode is chosen again.
+                cubemapManualResolution = (int) cmResolution.getValue();
+            }
+            resolution = CubemapResolution.forCurrentWindow(cm, quality);
+        } else if (wasAuto) {
+            // Back to manual: restore the value the slider had before going automatic.
+            resolution = cubemapManualResolution >= 0 ? cubemapManualResolution : cm.faceResolution;
+        } else {
+            resolution = (int) cmResolution.getValue();
+        }
+        cubemapResolutionAuto = auto;
+
+        cmResolution.setValue(resolution);
+        plResolution.setValue(resolution);
+        enableComponents(!auto, cmResolution, plResolution, cmResolutionLabel, plResolutionLabel);
+        enableComponents(auto, cmResolutionQuality, plResolutionQuality, cmQualityLabel, plQualityLabel);
+    }
+
     @Override
     protected boolean accept() {
         // A running batch re-enters accept() itself once it passes; do not pile another one on top.
@@ -4207,10 +4344,15 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         settings.camrecorder.frameOutput = cbAutoFrameOutput.isChecked();
         settings.camrecorder.hideUI = cbAutoHideUI.isChecked();
 
-        // Cubemap resolution (same as plResolution)
-        int newResolution = (int) cmResolution.getValue();
-        if (newResolution != settings.program.modeCubemap.faceResolution)
-            EventManager.publish(Event.CUBEMAP_RESOLUTION_CMD, this, newResolution);
+        // Cubemap resolution: mode and quality, and the manual value only when it applies
+        ResolutionMode resolutionMode = cmResolutionMode.getSelected().value;
+        settings.program.modeCubemap.resolutionMode = resolutionMode;
+        settings.program.modeCubemap.faceResolutionQuality = cmResolutionQuality.getSelected().value;
+        if (resolutionMode == ResolutionMode.MANUAL) {
+            int newResolution = (int) cmResolution.getValue();
+            if (newResolution != settings.program.modeCubemap.faceResolution)
+                EventManager.publish(Event.CUBEMAP_RESOLUTION_CMD, this, newResolution);
+        }
 
         // Spherical mirror projection warp mesh file
         if (settings.program.modeCubemap.planetarium.sphericalMirrorWarp != meshWarpFilePath) {

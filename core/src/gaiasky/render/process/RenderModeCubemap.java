@@ -22,6 +22,7 @@ import gaiasky.render.RenderingContext.CubemapSide;
 import gaiasky.render.api.IPostProcessor.PostProcessBean;
 import gaiasky.render.api.ISceneRenderer;
 import gaiasky.scene.camera.ICamera;
+import gaiasky.util.Settings.ProgramSettings.ModeCubemapSettings;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -35,6 +36,8 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
     protected StretchViewport stretchViewport;
     // Frame buffers for each side of the cubemap
     protected Map<Long, FrameBuffer> frameBufferCubeMap;
+    // Side resolution of the frame buffers currently held in the map
+    protected int currentFaceResolution = -1;
     // Backup of fov value
     protected float fovBackup;
     // Frame buffers
@@ -92,8 +95,23 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
 
         EventManager.publish(Event.FOV_CMD, this, 90f);
 
-        // The sides of the cubemap must be square. We use the max of our resolution
-        int wh = GaiaSky.settings().program.modeCubemap.faceResolution;
+        // The sides of the cubemap must be square. Fixed in manual mode, derived from the
+        // output resolution (rw, rh) and the projection in automatic mode.
+        var cmSettings = GaiaSky.settings().program.modeCubemap;
+        int wh = cmSettings.resolutionMode == ModeCubemapSettings.ResolutionMode.MANUAL
+                 ? cmSettings.faceResolution
+                 : CubemapResolution.compute(cmSettings.projection, cmSettings.planetarium.aperture, rw, rh,
+                                             cmSettings.faceResolutionQuality);
+        if (wh <= 0) {
+            wh = cmSettings.faceResolution;
+        }
+        if (wh != currentFaceResolution) {
+            // New output size or setting: drop the old sides so they are rebuilt at this size.
+            disposeFaceBuffers();
+            currentFaceResolution = wh;
+        }
+        CubemapResolution.setEffective(wh);
+
         zPosFb = getFrameBuffer(wh, wh, 0);
         zNegFb = getFrameBuffer(wh, wh, 1);
         xPosFb = getFrameBuffer(wh, wh, 2);
@@ -203,6 +221,24 @@ public abstract class RenderModeCubemap extends RenderModeAbstract {
             sendOrientationUpdate(camera.getCamera(), rw, rh);
             postProcessRender(ppb, fb, postProcess, camera, rw, rh);
         }
+    }
+
+    /** Disposes the six side buffers of the current resolution, if any. */
+    protected void disposeFaceBuffers() {
+        if (currentFaceResolution > 0) {
+            for (int side = 0; side < 6; side++) {
+                FrameBuffer fb = frameBufferCubeMap.remove(getKey(currentFaceResolution, currentFaceResolution, side));
+                if (fb != null) {
+                    fb.dispose();
+                }
+            }
+        }
+        zPosFb = null;
+        zNegFb = null;
+        xPosFb = null;
+        xNegFb = null;
+        yPosFb = null;
+        yNegFb = null;
     }
 
     protected long getKey(int w, int h, int extra) {

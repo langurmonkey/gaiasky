@@ -14,6 +14,7 @@ import gaiasky.render.postprocess.effects.CubmeapProjectionEffect;
 import gaiasky.script.v2.api.GraphicsAPI;
 import gaiasky.util.Constants;
 import gaiasky.util.Settings;
+import gaiasky.util.Settings.ProgramSettings.ModeCubemapSettings;
 import gaiasky.util.math.MathUtilsDouble;
 
 import java.util.Locale;
@@ -145,7 +146,11 @@ public class GraphicsModule extends APIModule implements GraphicsAPI {
     @Override
     public void set_cubemap_resolution(int resolution) {
         if (api.validator.checkNum(resolution, 20, 15000, "resolution")) {
-            api.base.post_runnable(() -> em.post(Event.CUBEMAP_RESOLUTION_CMD, this, resolution));
+            api.base.post_runnable(() -> {
+                // An explicit resolution means manual mode.
+                GaiaSky.settings().program.modeCubemap.resolutionMode = ModeCubemapSettings.ResolutionMode.MANUAL;
+                em.post(Event.CUBEMAP_RESOLUTION_CMD, this, resolution);
+            });
         }
     }
 

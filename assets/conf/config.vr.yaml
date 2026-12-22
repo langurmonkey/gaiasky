@@ -412,8 +412,13 @@ program:
     # Projection to use for the cubemap mode, in [EQUIRECTANGULAR|CYLINDRICAL|HAMMER|AZIMUTHAL_EQUIDISTANT].
     # Set to 'fisheye' for planetarium mode.
     projection: EQUIRECTANGULAR
-    # The resolution at which to render each side of the cubemap.
+    # How the resolution at which each side of the cubemap is rendered is chosen, in [AUTO|MANUAL].
+    # AUTO derives it from the output resolution and the projection, MANUAL uses faceResolution.
+    resolutionMode: AUTO
+    # The resolution at which to render each side of the cubemap, only used in MANUAL mode.
     faceResolution: 1500
+    # Quality factor applied to the automatic resolution, in [0.7|0.85|1.0|1.25].
+    faceResolutionQuality: 1.0
     # Planetarium mode configuration.
     planetarium:
       # Aperture angle, in degrees.

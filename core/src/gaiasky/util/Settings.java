@@ -34,6 +34,7 @@ import gaiasky.input.AbstractGamepadListener;
 import gaiasky.render.ComponentTypes.ComponentType;
 import gaiasky.render.ElementsPath;
 import gaiasky.render.postprocess.effects.CubmeapProjectionEffect.CubemapProjection;
+import gaiasky.render.process.CubemapResolution;
 import gaiasky.util.Logger.Log;
 import gaiasky.util.camera.rec.KeyframesManager;
 import gaiasky.util.color.ColorUtils;
@@ -1685,7 +1686,7 @@ public class Settings extends SettingsObject {
                 var settings = getRoot();
                 if (settings.program.modeCubemap.active) {
                     float screenArea = settings.graphics.getApplicationHeight() * settings.graphics.getApplicationWidth();
-                    float cubemapRes = settings.program.modeCubemap.faceResolution;
+                    float cubemapRes = CubemapResolution.current(settings.program.modeCubemap);
                     float pointSize;
                     if (cubemapRes <= 2000) {
                         pointSize = MathUtilsDouble.lint(cubemapRes, 500f, 2000f, 20f, 8f);
@@ -3119,9 +3120,19 @@ public class Settings extends SettingsObject {
 
         @JsonIgnoreProperties(ignoreUnknown = true)
         public static class ModeCubemapSettings extends SettingsObject {
+            /** How the cubemap side resolution is chosen. */
+            public enum ResolutionMode {
+                /** Derive it from the output resolution and the projection. */
+                AUTO,
+                /** Use {@link #faceResolution}. */
+                MANUAL
+            }
+
             public boolean active;
             public CubemapProjection projection;
+            public ResolutionMode resolutionMode = ResolutionMode.AUTO;
             public int faceResolution;
+            public float faceResolutionQuality = 1f;
             public PlanetariumSettings planetarium;
             public float celestialSphereIndexOfRefraction;
 

@@ -38,10 +38,13 @@ import java.util.Set;
  */
 public class RenderModeCubemapProjections extends RenderModeCubemap implements IRenderMode, IObserver {
     private static final Log logger = Logger.getLogger(RenderModeCubemapProjections.class);
+    /** Extra tag of the projection output buffers, clear of the cubemap side tags (0-5). */
+    private static final int OUTPUT_EXTRA = 6;
 
     private final CubmeapProjectionEffect cubemapProjection;
     private WarpingMesh geometryWarp;
     private final CopyFilter copyFilter;
+    private int outputW = -1, outputH = -1;
 
     public RenderModeCubemapProjections() {
         super();
@@ -58,7 +61,7 @@ public class RenderModeCubemapProjections extends RenderModeCubemap implements I
         setCelestialSphereIndexOfRefraction(GaiaSky.settings().program.modeCubemap.celestialSphereIndexOfRefraction);
         copyFilter = new CopyFilter();
 
-        EventManager.instance.subscribe(this, Event.CUBEMAP_RESOLUTION_CMD, Event.CUBEMAP_PROJECTION_CMD, Event.PLANETARIUM_PROJECTION_CMD,
+        EventManager.instance.subscribe(this, Event.CUBEMAP_PROJECTION_CMD, Event.PLANETARIUM_PROJECTION_CMD,
                 Event.CUBEMAP_CMD, Event.PLANETARIUM_APERTURE_CMD, Event.PLANETARIUM_ANGLE_CMD, Event.INDEXOFREFRACTION_CMD,
                 Event.PLANETARIUM_GEOMETRYWARP_FILE_CMD, Event.SCREENSHOT_CUBEMAP_CMD);
     }
@@ -111,10 +114,17 @@ public class RenderModeCubemapProjections extends RenderModeCubemap implements I
         // Projects the cubemap.
         super.renderCubemapSides(sgr, camera, t, rw, rh, ppb);
 
+        if (rw != outputW || rh != outputH) {
+            // Output size changed: drop the projection buffers of the previous size.
+            disposeOutputBuffers();
+            outputW = rw;
+            outputH = rh;
+        }
+
         if (cubemapProjection.getProjection().isSphericalMirror() && geometryWarp != null) {
             // Spherical mirror, we need two buffers.
-            FrameBuffer middleBuffer = getFrameBuffer(rw, rh, 1);
-            resultBuffer = fb == null ? getFrameBuffer(rw, rh, 0) : fb;
+            FrameBuffer middleBuffer = getFrameBuffer(rw, rh, OUTPUT_EXTRA + 1);
+            resultBuffer = fb == null ? getFrameBuffer(rw, rh, OUTPUT_EXTRA) : fb;
             // Project cubemap.
             cubemapProjection.setViewportSize(tw, th);
             cubemapProjection.setSides(xPosFb, xNegFb, yPosFb, yNegFb, zPosFb, zNegFb);
@@ -124,7 +134,7 @@ public class RenderModeCubemapProjections extends RenderModeCubemap implements I
             geometryWarp.render(middleBuffer, resultBuffer, null, null);
         } else {
             // Render only cubemap projection.
-            resultBuffer = fb == null ? getFrameBuffer(rw, rh, 0) : fb;
+            resultBuffer = fb == null ? getFrameBuffer(rw, rh, OUTPUT_EXTRA) : fb;
             cubemapProjection.setViewportSize(tw, th);
             cubemapProjection.setSides(xPosFb, xNegFb, yPosFb, yNegFb, zPosFb, zNegFb);
             cubemapProjection.render(null, resultBuffer, null, null);
@@ -147,9 +157,27 @@ public class RenderModeCubemapProjections extends RenderModeCubemap implements I
 
     @Override
     public void dispose() {
+        disposeFaceBuffers();
+        currentFaceResolution = -1;
+        disposeOutputBuffers();
+        outputW = -1;
+        outputH = -1;
         Set<Long> keySet = frameBufferCubeMap.keySet();
         for (Long key : keySet) {
             frameBufferCubeMap.get(key).dispose();
+        }
+        frameBufferCubeMap.clear();
+    }
+
+    /** Disposes the buffers the cubemap is projected into. */
+    private void disposeOutputBuffers() {
+        if (outputW > 0 && outputH > 0) {
+            for (int i = 0; i < 2; i++) {
+                FrameBuffer fb = frameBufferCubeMap.remove(getKey(outputW, outputH, OUTPUT_EXTRA + i));
+                if (fb != null) {
+                    fb.dispose();
+                }
+            }
         }
     }
 
@@ -164,17 +192,6 @@ public class RenderModeCubemapProjections extends RenderModeCubemap implements I
             case CUBEMAP_PROJECTION_CMD, PLANETARIUM_PROJECTION_CMD -> {
                 CubemapProjection projection = (CubemapProjection) data[0];
                 GaiaSky.postRunnable(() -> setProjection(projection));
-            }
-            case CUBEMAP_RESOLUTION_CMD -> {
-                int res = (Integer) data[0];
-                GaiaSky.postRunnable(() -> {
-                    // Create new ones
-                    if (!frameBufferCubeMap.containsKey(getKey(res, res, 0))) {
-                        // Clear
-                        dispose();
-                        frameBufferCubeMap.clear();
-                    }
-                });
             }
             case PLANETARIUM_APERTURE_CMD -> {
                 // Update projection, we may not need -Z anymore!

@@ -3111,7 +3111,9 @@ public sealed interface IScriptingInterface permits EventScriptingInterface {
      * frame buffers used to capture each of the 6 directions that go into the
      * cubemap to construct the equirectangular image for the 360 mode. This
      * should roughly be 1/3 of the output resolution at which the 360 mode are
-     * to be captured (or screen resolution).
+     * to be captured (or screen resolution). This switches the cubemap
+     * resolution mode to manual; in automatic mode the resolution is derived
+     * from the output resolution and the projection.
      *
      * @param resolution The resolution of each of the sides of the cubemap for the 360
      *                   mode.
