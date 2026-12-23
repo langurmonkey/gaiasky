@@ -3582,8 +3582,28 @@ public class Settings extends SettingsObject {
              * the mirror.
              */
             public String[] dataDescriptorFiles = DEFAULT_DATA_DESCRIPTOR_NAMES.clone();
-            /** Base URL of the TAP endpoint used for archive queries. */
-            public String tap = "https://gaia.ari.uni-heidelberg.de/tap";
+            /** Placeholder in the TAP query templates, replaced by the object id at runtime. */
+            public static final String TAP_ID = "%%ID%%";
+            /** Default TAP queries for Gaia sources, tried in order. */
+            public static final String[] DEFAULT_TAP_GAIA = new String[]{
+                    "https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+gaiadr4.gaia_source+WHERE+source_id=" + TAP_ID,
+                    "https://dc.zah.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+gaia.dr4lite+WHERE+source_id=" + TAP_ID
+            };
+            /** Default TAP queries for Hipparcos objects, tried in order. */
+            public static final String[] DEFAULT_TAP_HIP = new String[]{
+                    "https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+extcat.hipparcos+WHERE+hip=" + TAP_ID,
+                    "https://dc.zah.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+hipparcos.main+WHERE+hipno=" + TAP_ID
+            };
+            /**
+             * Full TAP queries (endpoint, parameters and ADQL) used to look up Gaia sources in
+             * the archive, in order of preference. TAP_ID is replaced by the source id.
+             */
+            public String[] tapGaia = DEFAULT_TAP_GAIA.clone();
+            /**
+             * Full TAP queries used to look up Hipparcos objects in the archive, in order of
+             * preference. TAP_ID is replaced by the HIP number.
+             */
+            public String[] tapHip = DEFAULT_TAP_HIP.clone();
             /** URL of the Gaia single source viewer. */
             public String singleSource = "https://gaia.ari.uni-heidelberg.de/singlesource.html";
             /** Base URL of SIMBAD. */
@@ -3591,17 +3611,75 @@ public class Settings extends SettingsObject {
 
             @JsonIgnore
             public String currentMirror, currentDescriptor;
-
-            /** ADQL query to the Gaia source archive as JSON, by source id. */
+            /** Last TAP query template that answered, per catalogue. Tried first next time. */
             @JsonIgnore
-            public String getUrlGaiaJsonSource() {
-                return tap + "/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+gaiadr4.gaia_source+WHERE+source_id=";
+            public volatile String lastTapGaia, lastTapHip;
+
+            /** TAP query templates for Gaia sources, in the order to try them. */
+            @JsonIgnore
+            public String[] getTapGaiaTemplates() {
+                return orderTapTemplates(tapGaia, DEFAULT_TAP_GAIA, lastTapGaia);
             }
 
-            /** ADQL query to the Hipparcos catalog in the Gaia archive as JSON, by HIP id. */
+            /** TAP query templates for Hipparcos objects, in the order to try them. */
             @JsonIgnore
-            public String getUrlHipJsonSource() {
-                return tap + "/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+extcat.hipparcos+WHERE+hip=";
+            public String[] getTapHipTemplates() {
+                return orderTapTemplates(tapHip, DEFAULT_TAP_HIP, lastTapHip);
+            }
+
+            /** Records the Gaia TAP query template that answered. */
+            @JsonIgnore
+            public void setLastTapGaia(String template) {
+                lastTapGaia = template;
+            }
+
+            /** Records the Hipparcos TAP query template that answered. */
+            @JsonIgnore
+            public void setLastTapHip(String template) {
+                lastTapHip = template;
+            }
+
+            /** Sets the Gaia TAP query templates, normalized. */
+            public void setTapGaia(String[] tapGaia) {
+                this.tapGaia = normalizeTapTemplates(tapGaia, DEFAULT_TAP_GAIA);
+            }
+
+            /** Sets the Hipparcos TAP query templates, normalized. */
+            public void setTapHip(String[] tapHip) {
+                this.tapHip = normalizeTapTemplates(tapHip, DEFAULT_TAP_HIP);
+            }
+
+            /**
+             * Normalizes a list of TAP query templates: trimmed, without blanks, without
+             * entries that lack the HTTP scheme or the id placeholder, and without duplicates.
+             * Falls back to the given defaults if nothing is left.
+             */
+            private static String[] normalizeTapTemplates(String[] templates, String[] defaults) {
+                var list = new ArrayList<String>();
+                if (templates != null) {
+                    for (var template : templates) {
+                        var t = template == null ? "" : template.trim();
+                        if ((t.startsWith("http://") || t.startsWith("https://")) && t.contains(TAP_ID) && !list.contains(t)) {
+                            list.add(t);
+                        }
+                    }
+                }
+                return list.isEmpty() ? defaults.clone() : list.toArray(new String[0]);
+            }
+
+            /** Orders the templates so the last one that answered is tried first. */
+            private static String[] orderTapTemplates(String[] templates, String[] defaults, String lastGood) {
+                var valid = normalizeTapTemplates(templates, defaults);
+                var list = new ArrayList<String>();
+                if (lastGood != null && Arrays.asList(valid).contains(lastGood)) {
+                    list.add(lastGood);
+                }
+                for (var template : valid) {
+                    if (!list.contains(template)) {
+                        list.add(template);
+                    }
+                }
+                return list.toArray(new String[0]);
             }
 
             /** Link to the Gaia single source viewer, by source id. */

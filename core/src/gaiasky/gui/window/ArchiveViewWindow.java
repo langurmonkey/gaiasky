@@ -26,6 +26,7 @@ import gaiasky.GaiaSky;
 import gaiasky.scene.view.FocusView;
 import gaiasky.util.Logger;
 import gaiasky.util.Logger.Log;
+import gaiasky.util.Settings.ProgramSettings.UrlSettings;
 import gaiasky.util.TextUtils;
 import gaiasky.util.i18n.I18n;
 import gaiasky.util.scene2d.Link;
@@ -38,6 +39,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ArchiveViewWindow extends GenericDialog {
     private static final Log logger = Logger.getLogger(ArchiveViewWindow.class);
@@ -73,8 +76,24 @@ public class ArchiveViewWindow extends GenericDialog {
 
         this.getTitleLabel().setText(I18n.msg("gui.data.catalog", "Gaia", st.getName()));
 
-        table.clear();
+        showLoading();
         requestData(new GaiaDataListener(st));
+    }
+
+    /** Resets the table to a single "getting data" message while the servers are queried. */
+    private void showLoading() {
+        table.clear();
+        table.add(new OwnLabel(I18n.msg("gui.data.loading"), skin, "big")).pad(pad);
+        table.row();
+        layoutTable();
+    }
+
+    /** Sizes the scroll pane and the dialog around the current table contents. */
+    private void layoutTable() {
+        table.pack();
+        scroll.setWidth(table.getWidth() + scroll.getStyle().vScroll.getMinWidth());
+        scroll.setHeight(Math.min(table.getHeight(), Gdx.graphics.getHeight() * 0.95f) + pad);
+        pack();
     }
 
     @Override
@@ -128,14 +147,38 @@ public class ArchiveViewWindow extends GenericDialog {
     }
 
     private void getDataBySourceId(long sourceid, GaiaDataListener listener) {
-        getTAPData(GaiaSky.settings().program.url.getUrlGaiaJsonSource() + sourceid, false, "json", listener);
+        getTAPData(GaiaSky.settings().program.url.getTapGaiaTemplates(), Long.toString(sourceid), false, listener);
     }
 
     private void getDataByHipId(int hip, GaiaDataListener listener) {
-        getTAPData(GaiaSky.settings().program.url.getUrlHipJsonSource() + hip, true, "json", listener);
+        getTAPData(GaiaSky.settings().program.url.getTapHipTemplates(), Integer.toString(hip), true, listener);
     }
 
-    private void getTAPData(String url, boolean hip, String format, GaiaDataListener listener) {
+    /**
+     * Queries the given TAP query templates in order until one answers with a valid result. A
+     * template that fails, times out, answers with an HTTP error or with something that does
+     * not parse as a result is skipped. A valid result with no rows means that the object is
+     * not in that catalogue, so no more templates are tried in that case.
+     */
+    private void getTAPData(String[] templates, String id, boolean hip, GaiaDataListener listener) {
+        var failures = new ArrayList<String>();
+        tryNextTAPQuery(templates, 0, id, hip, listener, failures);
+    }
+
+    private void tryNextTAPQuery(String[] templates, int index, String id, boolean hip, GaiaDataListener listener, List<String> failures) {
+        if (index >= templates.length) {
+            logger.error("All TAP endpoints failed for id " + id + ":");
+            for (var failure : failures) {
+                logger.error("  " + failure);
+            }
+            listener.ko();
+            return;
+        }
+        if (index > 0) {
+            logger.warn("TAP query failed (" + failures.get(failures.size() - 1) + "), trying next endpoint");
+        }
+        var template = templates[index];
+        var url = template.replace(UrlSettings.TAP_ID, id);
         HttpRequest request = new HttpRequest(HttpMethods.GET);
         request.setUrl(url);
         request.setTimeOut(5000);
@@ -143,26 +186,46 @@ public class ArchiveViewWindow extends GenericDialog {
         Gdx.net.sendHttpRequest(request, new HttpResponseListener() {
             @Override
             public void handleHttpResponse(HttpResponse httpResponse) {
-                if (httpResponse.getStatus().getStatusCode() == HttpStatus.SC_OK) {
-                    // Ok
-                    listener.ok(isToArray(httpResponse.getResultAsStream(), format), hip);
-                } else {
-                    // Ko with code
-                    listener.ko(I18n.msg("gui.download.error.httpstatus", httpResponse.getStatus().getStatusCode()));
+                int status = httpResponse.getStatus().getStatusCode();
+                if (status != HttpStatus.SC_OK) {
+                    // Try the next one with the HTTP status.
+                    failures.add(url + ": HTTP " + status);
+                    tryNextTAPQuery(templates, index + 1, id, hip, listener, failures);
+                    return;
                 }
-
+                String[][] data;
+                try {
+                    data = isToArray(httpResponse.getResultAsStream(), "json");
+                } catch (Exception e) {
+                    // Not a valid result: TAP error, XML error page or malformed JSON.
+                    failures.add(url + ": " + e.getMessage());
+                    tryNextTAPQuery(templates, index + 1, id, hip, listener, failures);
+                    return;
+                }
+                if (data == null) {
+                    // Valid response with no rows: the object is not in this catalogue.
+                    listener.notFound();
+                    return;
+                }
+                // Remember the template that answered, so it is tried first from now on.
+                if (hip) {
+                    GaiaSky.settings().program.url.setLastTapHip(template);
+                } else {
+                    GaiaSky.settings().program.url.setLastTapGaia(template);
+                }
+                listener.ok(data, hip, url);
             }
 
             @Override
             public void failed(Throwable t) {
-                // Failed
-                listener.ko();
+                failures.add(url + ": " + t);
+                tryNextTAPQuery(templates, index + 1, id, hip, listener, failures);
             }
 
             @Override
             public void cancelled() {
-                // Cancelled
-                listener.ko();
+                failures.add(url + ": cancelled");
+                tryNextTAPQuery(templates, index + 1, id, hip, listener, failures);
             }
         });
     }
@@ -225,40 +288,97 @@ public class ArchiveViewWindow extends GenericDialog {
 
             return matrix;
         } else if (format.equalsIgnoreCase("json")) {
-            // Parse JSON.
-            JsonReader json = new JsonReader();
-            JsonValue root = json.parse(data);
-
-            JsonValue metadata = root.child;
-            int size = metadata.size;
-            JsonValue column = metadata.child;
-            String[] colnames = new String[size];
-            String[] descriptions = new String[size];
-            String[] values = new String[size];
-
-            int i = 0;
-            do {
-                colnames[i] = column.getString("name");
-                descriptions[i] = column.getString("description") + (column.has("unit") ? " [" + column.getString("unit") + "]" : "");
-                i++;
-                column = column.next;
-            } while (column != null);
-
-            JsonValue datacol = metadata.next.child.child;
-            i = 0;
-            do {
-                values[i] = datacol.asString();
-                i++;
-                datacol = datacol.next;
-            } while (datacol != null);
-
-            String[][] matrix = new String[3][];
-            matrix[0] = colnames;
-            matrix[1] = values;
-            matrix[2] = descriptions;
-            return matrix;
+            return parseTapJson(data);
         }
         return null;
+    }
+
+    /**
+     * Parses a TAP JSON response into three rows: column names, the first data row and the column
+     * descriptions. Services lay the response out differently (key order, extra members such as
+     * {@code contains} and {@code params}), so the values are looked up by key.
+     *
+     * @param data The raw response body.
+     *
+     * @return The three rows, or null if the result has no rows.
+     */
+    public static String[][] parseTapJson(String data) {
+        JsonValue root = new JsonReader().parse(data);
+        if (root == null || !root.isObject()) {
+            throw new IllegalArgumentException("Not a JSON object");
+        }
+        // TAP services report errors inside a valid JSON response.
+        if (root.has("error")) {
+            throw new IllegalArgumentException("TAP error: " + str(root, "error"));
+        }
+        if ("ERROR".equalsIgnoreCase(str(root, "QUERY_STATUS"))) {
+            throw new IllegalArgumentException("TAP error: " + str(root, "QUERY_STATUS_INFO"));
+        }
+
+        JsonValue columns = root.get("columns");
+        if (columns == null) {
+            columns = root.get("metadata");
+        }
+        if (columns == null) {
+            // Unknown key: use the first array of column objects (a member with objects that have a name).
+            for (var child = root.child; child != null; child = child.next) {
+                if (child.isArray() && child.child != null && child.child.isObject() && child.child.has("name")) {
+                    columns = child;
+                    break;
+                }
+            }
+        }
+        if (columns == null || !columns.isArray()) {
+            throw new IllegalArgumentException("No columns in TAP response");
+        }
+
+        // A valid result with no rows means the object is not in this catalogue.
+        JsonValue rows = root.get("data");
+        JsonValue firstRow = rows != null && rows.isArray() ? rows.child : null;
+        if (firstRow == null) {
+            return null;
+        }
+
+        int size = columns.size;
+        String[] colnames = new String[size];
+        String[] descriptions = new String[size];
+        String[] values = new String[size];
+
+        int i = 0;
+        for (var column : columns) {
+            colnames[i] = str(column, "name");
+            var unit = str(column, "unit");
+            descriptions[i] = str(column, "description") + (unit.isEmpty() ? "" : " [" + unit + "]");
+            i++;
+        }
+        i = 0;
+        for (var cell : firstRow) {
+            if (i >= size) {
+                break;
+            }
+            values[i] = str(cell);
+            i++;
+        }
+        while (i < size) {
+            values[i] = "";
+            i++;
+        }
+
+        String[][] matrix = new String[3][];
+        matrix[0] = colnames;
+        matrix[1] = values;
+        matrix[2] = descriptions;
+        return matrix;
+    }
+
+    /** String value of a named member, or "" if the member is missing or null. */
+    private static String str(JsonValue object, String name) {
+        return str(object.get(name));
+    }
+
+    /** String value of a JSON value, or "" for JSON null. */
+    private static String str(JsonValue value) {
+        return value == null || value.isNull() ? "" : value.asString();
     }
 
     private class GaiaDataListener {
@@ -268,18 +388,18 @@ public class ArchiveViewWindow extends GenericDialog {
             this.st = st;
         }
 
-        public void ok(String[][] data, boolean hip) {
+        public void ok(String[][] data, boolean hip, String url) {
             GaiaSky.postRunnable(() -> {
+                table.clear();
 
                 HorizontalGroup links = new HorizontalGroup();
                 links.align(Align.center);
                 links.pad(pad / 2f, pad / 2f, pad / 2f, pad / 2f);
                 links.space(pad);
 
-                if (hip)
-                    links.addActor(new Link(I18n.msg("gui.data.json") + " ↗", skin, GaiaSky.settings().program.url.getUrlHipJsonSource() + st.getHip()));
-                else {
-                    links.addActor(new Link(I18n.msg("gui.data.json") + " ↗", skin, GaiaSky.settings().program.url.getUrlGaiaJsonSource() + st.getId()));
+                // The JSON link points to the endpoint that answered.
+                links.addActor(new Link(I18n.msg("gui.data.json") + " ↗", skin, url));
+                if (!hip) {
                     links.addActor(new OwnLabel("|", skin));
                     links.addActor(new Link(I18n.msg("gui.data.archive") + " ↗", skin, GaiaSky.settings().program.url.getUrlGaiaWebSource() + st.getId()));
                 }
@@ -325,32 +445,25 @@ public class ArchiveViewWindow extends GenericDialog {
         public void ko() {
             // Error getting data
             GaiaSky.postRunnable(() -> {
+                table.clear();
                 String msg = I18n.msg("error.gaiacatalog.data", st.getName());
                 table.add(new OwnLabel(msg, skin, "big"));
                 finish();
             });
         }
 
-        public void ko(String error) {
-            // Error
+        public void notFound() {
+            // Not found
             GaiaSky.postRunnable(() -> {
-                table.add(new OwnLabel(error, skin, "big"));
+                table.clear();
+                String msg = I18n.msg("error.gaiacatalog.notfound", st.getName());
+                table.add(new OwnLabel(msg, skin, "big"));
                 finish();
             });
         }
 
-        public void notFound() {
-            // Not found
-            String msg = I18n.msg("error.gaiacatalog.notfound", st.getName());
-            table.add(new OwnLabel(msg, skin, "big"));
-            finish();
-        }
-
         private void finish() {
-            table.pack();
-            scroll.setWidth(table.getWidth() + scroll.getStyle().vScroll.getMinWidth());
-            scroll.setHeight(Math.min(table.getHeight(), Gdx.graphics.getHeight() * 0.95f) + pad);
-            pack();
+            layoutTable();
             updating = false;
         }
 

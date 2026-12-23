@@ -178,7 +178,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
     private Boolean cubemapResolutionAuto;
     private int cubemapManualResolution = -1;
     private OwnTextButton screenshotsLocation, frameOutputLocation, meshWarpFileLocation;
-    private OwnTextField restPort, urlTap, urlSingleSource, urlSimbad, sesameUrl;
+    private OwnTextField restPort, urlSingleSource, urlSimbad, sesameUrl;
     /** Text area that holds the data mirrors, one per line. */
     private OwnTextArea dataMirrors;
     /** Single line that reports the result of the URL tests. */
@@ -3073,13 +3073,6 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         dataMirrorTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.mirror.info"), skin));
 
         // External URLs.
-        var tapLabel = new OwnLabel(I18n.msg("gui.connections.tap"), skin);
-        urlTap = new OwnTextField(urlSettings.tap, skin);
-        urlTap.setWidth(inputWidth);
-        var tapTest = createUrlTestButton(urlTap);
-        var tapTooltip = new OwnImageButton(skin, "tooltip");
-        tapTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.tap.info"), skin));
-
         var singleSourceLabel = new OwnLabel(I18n.msg("gui.connections.singlesource"), skin);
         urlSingleSource = new OwnTextField(urlSettings.singleSource, skin);
         urlSingleSource.setWidth(inputWidth);
@@ -3094,10 +3087,9 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
         var simbadTooltip = new OwnImageButton(skin, "tooltip");
         simbadTooltip.addListener(new OwnTextTooltip(I18n.msg("gui.connections.simbad.info"), skin));
 
-        labels.addAll(dataMirrorLabel, tapLabel, singleSourceLabel, simbadLabel);
+        labels.addAll(dataMirrorLabel, singleSourceLabel, simbadLabel);
 
         addUrlRow(urlsTable, dataMirrorLabel, dataMirrors, dataMirrorTest, dataMirrorTooltip);
-        addUrlRow(urlsTable, tapLabel, urlTap, tapTest, tapTooltip);
         addUrlRow(urlsTable, singleSourceLabel, urlSingleSource, singleSourceTest, singleSourceTooltip);
         addUrlRow(urlsTable, simbadLabel, urlSimbad, simbadTest, simbadTooltip);
 
@@ -3138,7 +3130,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
 
         // Whatever is already configured counts as tested, so only changed values are requested.
         initialMirrors = mirrorLines();
-        for (var field : new OwnTextField[]{urlTap, urlSingleSource, urlSimbad, sesameUrl}) {
+        for (var field : new OwnTextField[]{urlSingleSource, urlSimbad, sesameUrl}) {
             var configured = urlCheckFor(field);
             if (configured != null) {
                 validatedUrls.put(field, configured.value);
@@ -3520,7 +3512,7 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
                 checks.add(check);
             }
         }
-        for (var field : new OwnTextField[]{urlTap, urlSingleSource, urlSimbad, sesameUrl}) {
+        for (var field : new OwnTextField[]{urlSingleSource, urlSimbad, sesameUrl}) {
             var check = urlCheckFor(field);
             if (check != null && !check.value.equals(validatedUrls.get(field))) {
                 checks.add(check);
@@ -3650,9 +3642,6 @@ public class PreferencesWindow extends GenericDialog implements IObserver {
             }
             url.currentMirror = mirror;
             url.currentDescriptor = descriptor;
-        }
-        if (urlTap != null) {
-            url.tap = stripTrailingSlash(urlTap.getText());
         }
         if (urlSingleSource != null) {
             url.singleSource = stripTrailingSlash(urlSingleSource.getText());

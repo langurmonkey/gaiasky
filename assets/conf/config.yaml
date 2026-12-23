@@ -520,8 +520,16 @@ program:
     dataDescriptorFiles:
       - gaiasky-data.json.gz
       - gaiasky-data.json
-    # Base URL of the TAP endpoint used for archive queries.
-    tap: https://gaia.ari.uni-heidelberg.de/tap
+    # Full TAP queries used to look up Gaia sources in the archive, in order of preference.
+    # Each entry is a complete URL with its own query, and %%ID%% is replaced by the source id.
+    tapGaia:
+      - https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+gaiadr4.gaia_source+WHERE+source_id=%%ID%%
+      - https://dc.zah.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+gaia.dr4lite+WHERE+source_id=%%ID%%
+    # Full TAP queries used to look up Hipparcos objects in the archive, in order of preference.
+    # Each entry is a complete URL with its own query, and %%ID%% is replaced by the HIP number.
+    tapHip:
+      - https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+extcat.hipparcos+WHERE+hip=%%ID%%
+      - https://dc.zah.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+*+FROM+hipparcos.main+WHERE+hipno=%%ID%%
     # URL of the Gaia single source viewer.
     singleSource: https://gaia.ari.uni-heidelberg.de/singlesource.html
     # Base URL of SIMBAD.
